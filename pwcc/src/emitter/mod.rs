@@ -88,6 +88,21 @@ impl Display for WithSymbolTable<'_, &'_ Instruction<hardware::Pass>> {
         match &self.value {
             Mov { src, dst } => writeln!(f, "\tmovl\t{src}, {dst}"),
             Unary { op, dst } => writeln!(f, "\t{op}\t{dst}"),
+            Binary {
+                op: op @ (BinaryOp::SAL | BinaryOp::SAR),
+                src,
+                dst,
+            } => {
+                match src {
+                    Operand::Imm(_) => writeln!(f, "\t{op}\t{src}, {dst}"),
+                    // TODO: eventually i want to add width support to registers so I don't have to put
+                    // this cludge here. Will allow me to trust codegen more also.
+                    Operand::Location(Location(hardware::Location::Reg(hardware::Reg::CX))) => {
+                        writeln!(f, "\t{op}\t%cl, {dst}")
+                    }
+                    Operand::Location(_) => panic!("shifts must by CX or immediate, got {src}"),
+                }
+            }
             Binary { op, src, dst } => writeln!(f, "\t{op}\t{src}, {dst}"),
             Idiv { denom } => writeln!(f, "\tidivl\t{denom}"),
             Cdq => writeln!(f, "\tcdq"),

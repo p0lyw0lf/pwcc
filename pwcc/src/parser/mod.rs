@@ -885,7 +885,7 @@ impl FromTokens<Token, ParseError> for Exp {
                 Err(ParseError::NoMatches),
                 |iter| {
                     let mut span = Span::empty();
-                    let (constant, _) = parse_token!(iter, span, Constant(_): isize)?;
+                    let (constant, _) = parse_token!(iter, span, ConstantInt(_): isize)?;
                     Ok(Exp::Constant { constant, span })
                 },
                 |iter| {
@@ -1045,7 +1045,7 @@ impl ToTokens<Token> for Exp {
             Exp::Constant {
                 constant,
                 span: _span,
-            } => Box::new(once(Token::Constant(constant))),
+            } => Box::new(once(Token::ConstantInt(constant))),
             Var { ident, span: _span } => Box::new(once(Ident(ident))),
             Unary {
                 op,

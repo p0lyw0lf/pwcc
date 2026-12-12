@@ -10,7 +10,7 @@ fn lex(source: &str) -> Result<Vec<Token>, LexError> {
 fn extra_paren() {
     use Token::*;
     assert_eq!(
-        Ok(vec![OpenParen, Constant(3), CloseParen, CloseParen]),
+        Ok(vec![OpenParen, ConstantInt(3), CloseParen, CloseParen]),
         lex("(3))")
     );
 }

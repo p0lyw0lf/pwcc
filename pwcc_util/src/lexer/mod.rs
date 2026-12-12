@@ -1,3 +1,5 @@
+use std::{fmt::Display, str::FromStr};
+
 /// Creates a tokenizer given a set of tokens. Usage:
 /// ```
 /// pwcc_util::tokens! {
@@ -41,6 +43,8 @@ macro_rules! tokens {
         $regex:literal : $t:ident $( ( $inner:ty ) )? ,
     )*) => {
         mod tokens {
+        use super::*;
+
         use core::concat;
         use core::fmt::Debug;
         use core::str::FromStr;
@@ -150,6 +154,57 @@ macro_rules! tokens {
         }
         pub use tokens::*;
     };
+}
+
+/// Allows for parsing a token where the last `N` characters aren't passed to the inner `FromStr`
+/// implementation.
+///
+/// This primarily useful for parsing typed int constants:
+///
+/// ```
+/// pwcc_util::tokens! {
+/// Tokenizer for Token with TokenError :
+///     r"[0-9]+L": Literal(pwcc_util::StripSuffix<usize, 1>),
+/// }
+///
+/// let t = Tokenizer::new();
+///
+/// let s = "6L 7L";
+/// let mut i = 0usize;
+///
+/// let (t0, len) = t.consume_token(&s[i..], i).unwrap();
+/// assert_eq!(t0, Token::Literal(6));
+/// i += len;
+///
+/// let (t2, len) = t.consume_token(&s[i..], i).unwrap();
+/// assert_eq!(t2, Token::Literal(7));
+/// i += len;
+///
+/// let err = t.consume_token(&s[i..], i).unwrap_err();
+/// assert!(matches!(err, TokenError::InvalidToken { .. }));
+/// ```
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct StripSuffix<T, const N: usize>(pub T);
+
+impl<T, const N: usize> FromStr for StripSuffix<T, N>
+where
+    T: FromStr,
+{
+    type Err = T::Err;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let t = T::from_str(&s[0..(s.len() - N)])?;
+        Ok(StripSuffix(t))
+    }
+}
+
+impl<T, const N: usize> Display for StripSuffix<T, N>
+where
+    T: Display,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        <T as Display>::fmt(&self.0, f)
+    }
 }
 
 /// Lexes a source file into a list of tokens, given a function that will consume 1 token. This

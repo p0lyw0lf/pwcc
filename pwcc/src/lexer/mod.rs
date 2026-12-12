@@ -1,3 +1,4 @@
+use pwcc_util::lexer::StripSuffix;
 use pwcc_util::span::Span;
 
 #[cfg(test)]
@@ -16,13 +17,15 @@ Tokenizer for Token with LexError:
     r"goto\b": KeywordGoto,
     r"if\b": KeywordIf,
     r"int\b": KeywordInt,
+    r"long\b": KeywordLong,
     r"return\b": KeywordReturn,
     r"static\b": KeywordStatic,
     r"switch\b": KeywordSwitch,
     r"void\b": KeywordVoid,
     r"while\b": KeywordWhile,
     r"[a-zA-Z_]\w*\b": Ident(String),
-    r"[0-9]+\b": Constant(isize),
+    r"[0-9]+[lL]\b": ConstantLong(StripSuffix<isize, 1>),
+    r"[0-9]+\b": ConstantInt(isize),
     r"!=": NotEqual,
     r"%=": PercentEqual,
     r"&=": AmpersandEqual,

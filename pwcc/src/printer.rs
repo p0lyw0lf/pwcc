@@ -19,7 +19,8 @@ impl Display for Token {
                 CloseParen => write!(f, ")"),
                 Colon => write!(f, ":"),
                 Comma => write!(f, ","),
-                Constant(n) => write!(f, "{n}"),
+                ConstantInt(n) => write!(f, "{n}"),
+                ConstantLong(n) => write!(f, "{n}L"),
                 Decrement => write!(f, "--"),
                 DoubleAmpersand => write!(f, "&&"),
                 DoubleEqual => write!(f, "=="),
@@ -43,6 +44,7 @@ impl Display for Token {
                 KeywordGoto => write!(f, "goto "),
                 KeywordIf => write!(f, "if "),
                 KeywordInt => write!(f, "int "),
+                KeywordLong => write!(f, "long "),
                 KeywordReturn => write!(f, "return "),
                 KeywordStatic => write!(f, "static "),
                 KeywordSwitch => write!(f, "switch "),
@@ -74,7 +76,7 @@ impl Display for Token {
         } else {
             // Used for error output
             match self {
-                Constant(_) if f.sign_minus() => write!(f, "constant"),
+                ConstantInt(_) | ConstantLong(_) if f.sign_minus() => write!(f, "constant"),
                 Ident(_) if f.sign_minus() => write!(f, "identifier"),
                 KeywordBreak => write!(f, "\"break\""),
                 KeywordCase => write!(f, "\"case\""),
@@ -86,6 +88,7 @@ impl Display for Token {
                 KeywordGoto => write!(f, "\"goto\""),
                 KeywordIf => write!(f, "\"if\""),
                 KeywordInt => write!(f, "\"int\""),
+                KeywordLong => write!(f, "\"long\""),
                 KeywordReturn => write!(f, "\"return\""),
                 KeywordSwitch => write!(f, "\"switch\""),
                 KeywordVoid => write!(f, "\"void\""),

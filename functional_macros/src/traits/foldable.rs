@@ -73,7 +73,6 @@ impl Emitter {
                 }
             }
         };
-        // eprintln!("{out_toks}");
         out.append_all(out_toks);
     }
 }
@@ -167,7 +166,6 @@ impl Emitter {
                 }
             }
         };
-        // eprintln!("{out_toks}");
         out.append_all(out_toks);
     }
 

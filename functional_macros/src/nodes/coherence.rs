@@ -149,12 +149,8 @@ pub fn filter_coherent<'ast>(lattice: Lattice<'ast>) -> ANodes<'ast> {
                         if !bad_edge.ctx.is_empty() {
                             // We should only filter the edges that have a generic context; this
                             // way, we don't filter the edges that won't conflict
-                            let is_new = bad_edges.insert(bad_edge);
-                            if is_new {
-                                eprintln!(
-                                    "// Node {ident}: filtering {other_ident} due to multiple conflicting generic contexts",
-                                );
-                            }
+                            let _ = bad_edges.insert(bad_edge);
+                            // OUTPUT: Node {ident}: filtering {other_ident} due to multiple conflicting generic contexts"
                         }
                     }
                 }
@@ -190,11 +186,7 @@ pub fn filter_coherent<'ast>(lattice: Lattice<'ast>) -> ANodes<'ast> {
                     .map(|ty| collapse_ty_edge(node.ctx(), edge_c, node_c, ty))
                     .any(|ty| &&ty == edge_b)
                 {
-                    let edge_b_ident = edge_b.ident;
-                    let edge_c_ident = edge_c.ident;
-                    eprintln!(
-                        "// Node {ident}: filtering {edge_b_ident} due to {edge_c_ident} not being able to be transformed by it"
-                    );
+                    // OUTPUT: Node {ident}: filtering {edge_b.ident} due to {edge_c.ident} not being able to be transformed by it
                     bad_edges.insert((*edge_b).clone());
                 }
             }

@@ -74,7 +74,6 @@ fn emit_base_case<'ast>(
         )
     };
 
-    // eprintln!("{out_toks}");
     out.append_all(out_toks);
 }
 
@@ -187,7 +186,6 @@ fn emit_inductive_case<'ast>(
         )
     };
 
-    // eprintln!("{out_toks}");
     out.append_all(out_toks);
 }
 

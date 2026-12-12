@@ -35,7 +35,7 @@ done
 
 cd "$DIR"
 EXE=$(
-  cargo build --bin pwcc_bin --release --message-format=json-render-diagnostics \
+  cargo build --bin pwcc_bin --release --message-format=json-render-diagnostics --quiet \
   | jq -js '.[] | select(.reason == "compiler-artifact") | select(.executable != null) | .executable'
 )
 

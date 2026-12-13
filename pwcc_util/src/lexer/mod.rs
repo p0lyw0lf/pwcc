@@ -162,15 +162,15 @@ macro_rules! tokens {
 /// This primarily useful for parsing typed int constants:
 ///
 /// ```
-/// use pwcc_util::StripSuffix;
+/// use pwcc_util::lexer::StripSuffix;
 /// pwcc_util::tokens! {
 /// Tokenizer for Token with TokenError :
-///     r"[0-9]+L": Literal(StripSuffix<usize, 1>),
+///     r"[0-9]+L": Literal(pwcc_util::lexer::StripSuffix<isize, 1>),
 /// }
 ///
 /// let t = Tokenizer::new();
 ///
-/// let s = "6L 7L";
+/// let s = "6L7L";
 /// let mut i = 0usize;
 ///
 /// let (t0, len) = t.consume_token(&s[i..], i).unwrap();

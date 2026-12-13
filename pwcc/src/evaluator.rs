@@ -8,6 +8,7 @@ use crate::parser::Constant;
 use crate::parser::Exp;
 use crate::parser::PostfixOp;
 use crate::parser::PrefixOp;
+use crate::parser::Typed;
 use crate::parser::UnaryOp;
 
 #[derive(Error, Diagnostic, Debug)]
@@ -24,19 +25,21 @@ pub enum Error {
 
 /// Evaluates a constant expression at compile-time. Returns an error describing why it cannot, if
 /// applicable.
-pub fn evaluate(exp: &Exp) -> Result<isize, Error> {
+pub fn evaluate(exp: &Exp<Typed>) -> Result<isize, Error> {
     match exp {
         Exp::Constant {
             constant,
             span: _span,
+            ty: _ty,
         } => match constant {
             Constant::Int(i, _span) => Ok(*i),
             Constant::Long(l, _span) => Ok(*l),
         },
         Exp::Cast {
-            ty: _ty,
+            target_ty: _target_ty,
             exp: _exp,
             span,
+            ty: _ty,
         } => {
             // TODO: implement this
             Err(Error::InvalidOperator(*span))
@@ -44,12 +47,18 @@ pub fn evaluate(exp: &Exp) -> Result<isize, Error> {
         Exp::Var {
             ident: _ident,
             span,
+            ty: _ty,
         } => {
             // Eventually, these might be able to be resolved at compile time, but for now they are
             // not.
             Err(Error::Variable(*span))
         }
-        Exp::Unary { op, exp, span } => {
+        Exp::Unary {
+            op,
+            exp,
+            span,
+            ty: _ty,
+        } => {
             let v = evaluate(exp)?;
             match op {
                 UnaryOp::Prefix(PrefixOp::Minus(_)) => Ok(-v),
@@ -68,6 +77,7 @@ pub fn evaluate(exp: &Exp) -> Result<isize, Error> {
             op,
             rhs,
             span: _span,
+            ty: _ty,
         } => {
             let l = evaluate(lhs)?;
             let r = evaluate(rhs)?;
@@ -97,6 +107,7 @@ pub fn evaluate(exp: &Exp) -> Result<isize, Error> {
             true_case,
             false_case,
             span: _span,
+            ty: _ty,
         } => {
             let c = evaluate(condition)?;
             let t = evaluate(true_case)?;

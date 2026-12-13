@@ -30,69 +30,69 @@ mod test_errors;
 
 pub trait TypeState: Debug + Sized {
     #[cfg(test)]
-    type Type<'a>: Debug + Sized + PartialEq;
+    type Type: Debug + Sized + PartialEq;
 
     #[cfg(not(test))]
-    type Type<'a>: Debug + Sized;
+    type Type: Debug + Sized;
 }
 
 #[derive(Debug)]
 #[cfg_attr(test, derive(PartialEq))]
 pub struct Untyped;
 impl TypeState for Untyped {
-    type Type<'a> = ();
+    type Type = ();
 }
 
 #[derive(Debug)]
 #[cfg_attr(test, derive(PartialEq))]
 pub struct Typed;
 impl TypeState for Typed {
-    type Type<'a> = TypeSpecifier;
+    type Type = TypeSpecifier;
 }
 
 // TODO: I probably should make it so the enums are not so huge sometimes...
-// #[functional_macros::ast(typeclasses = [Functor, TryFunctor, VisitMut])]
+#[functional_macros::ast(typeclasses = [Functor, TryFunctor, VisitMut])]
 mod ast {
     use super::*;
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct Program<'a, S: TypeState> {
-        pub declarations: Vec<Declaration<'a, S>>,
+    pub struct Program<S: TypeState> {
+        pub declarations: Vec<Declaration<S>>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum Declaration<'a, S: TypeState> {
-        Var(VarDecl<'a, S>),
-        Function(FunctionDecl<'a, S>),
+    pub enum Declaration<S: TypeState> {
+        Var(VarDecl<S>),
+        Function(FunctionDecl<S>),
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct VarDecl<'a, S: TypeState> {
+    pub struct VarDecl<S: TypeState> {
         pub ty: TypeAndStorage,
         pub name: (String, Span),
-        pub init: Initializer<'a, S>,
+        pub init: Initializer<S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum Initializer<'a, S: TypeState> {
+    pub enum Initializer<S: TypeState> {
         Declared(Span),
-        Defined(Exp<'a, S>, Span),
+        Defined(Exp<S>, Span),
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
     #[include()]
-    pub struct FunctionDecl<'a, S: TypeState> {
+    pub struct FunctionDecl<S: TypeState> {
         pub ty: TypeAndStorage,
         pub name: (String, Span),
         pub args: FunctionDeclArgs,
-        pub body: FunctionBody<'a, S>,
+        pub body: FunctionBody<S>,
         pub span: Span,
     }
 
@@ -120,9 +120,9 @@ mod ast {
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum FunctionBody<'a, S: TypeState> {
+    pub enum FunctionBody<S: TypeState> {
         Declared(Span),
-        Defined(Block<'a, S>),
+        Defined(Block<S>),
     }
 
     #[derive(Debug, Spanned)]
@@ -144,68 +144,68 @@ mod ast {
     #[include()]
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct Block<'a, S: TypeState> {
-        pub items: Vec<BlockItem<'a, S>>,
+    pub struct Block<S: TypeState> {
+        pub items: Vec<BlockItem<S>>,
         pub span: Span,
     }
 
     #[include()]
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum BlockItem<'a, S: TypeState> {
-        Statement(Box<Statement<'a, S>>),
-        Declaration(Box<Declaration<'a, S>>),
+    pub enum BlockItem<S: TypeState> {
+        Statement(Box<Statement<S>>),
+        Declaration(Box<Declaration<S>>),
     }
 
     #[include()]
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum Statement<'a, S: TypeState> {
-        ReturnStmt(Box<ReturnStmt<'a, S>>),
-        ExpressionStmt(Box<ExpressionStmt<'a, S>>),
-        IfStmt(Box<IfStmt<'a, S>>),
+    pub enum Statement<S: TypeState> {
+        ReturnStmt(Box<ReturnStmt<S>>),
+        ExpressionStmt(Box<ExpressionStmt<S>>),
+        IfStmt(Box<IfStmt<S>>),
         BreakStmt(Box<BreakStmt>),
         ContinueStmt(Box<ContinueStmt>),
-        WhileStmt(Box<WhileStmt<'a, S>>),
-        DoWhileStmt(Box<DoWhileStmt<'a, S>>),
-        ForStmt(Box<ForStmt<'a, S>>),
-        SwitchStmt(Box<SwitchStmt<'a, S>>),
-        Block(Box<Block<'a, S>>),
-        LabelStmt(Box<LabelStmt<'a, S>>),
+        WhileStmt(Box<WhileStmt<S>>),
+        DoWhileStmt(Box<DoWhileStmt<S>>),
+        ForStmt(Box<ForStmt<S>>),
+        SwitchStmt(Box<SwitchStmt<S>>),
+        Block(Box<Block<S>>),
+        LabelStmt(Box<LabelStmt<S>>),
         GotoStmt(Box<GotoStmt>),
         NullStmt(Box<NullStmt>),
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct ReturnStmt<'a, S: TypeState> {
-        pub exp: Exp<'a, S>,
+    pub struct ReturnStmt<S: TypeState> {
+        pub exp: Exp<S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct ExpressionStmt<'a, S: TypeState> {
-        pub exp: Exp<'a, S>,
+    pub struct ExpressionStmt<S: TypeState> {
+        pub exp: Exp<S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct IfStmt<'a, S: TypeState> {
-        pub guard: Exp<'a, S>,
-        pub body_true: Statement<'a, S>,
-        pub body_false: Option<Statement<'a, S>>,
+    pub struct IfStmt<S: TypeState> {
+        pub guard: Exp<S>,
+        pub body_true: Statement<S>,
+        pub body_false: Option<Statement<S>>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct SwitchStmt<'a, S: TypeState> {
+    pub struct SwitchStmt<S: TypeState> {
         pub ctx: Option<SwitchContext>,
         pub label: Option<LoopLabel>,
-        pub case: Exp<'a, S>,
-        pub body: Statement<'a, S>,
+        pub case: Exp<S>,
+        pub body: Statement<S>,
         pub span: Span,
     }
 
@@ -225,53 +225,53 @@ mod ast {
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct WhileStmt<'a, S: TypeState> {
+    pub struct WhileStmt<S: TypeState> {
         pub label: Option<LoopLabel>,
-        pub guard: Exp<'a, S>,
-        pub body: Statement<'a, S>,
+        pub guard: Exp<S>,
+        pub body: Statement<S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct DoWhileStmt<'a, S: TypeState> {
-        pub body: Statement<'a, S>,
+    pub struct DoWhileStmt<S: TypeState> {
+        pub body: Statement<S>,
         pub label: Option<LoopLabel>,
-        pub guard: Exp<'a, S>,
+        pub guard: Exp<S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct ForStmt<'a, S: TypeState> {
+    pub struct ForStmt<S: TypeState> {
         pub label: Option<LoopLabel>,
-        pub init: ForInit<'a, S>,
-        pub exp1: Option<Exp<'a, S>>,
-        pub exp2: Option<Exp<'a, S>>,
-        pub body: Statement<'a, S>,
+        pub init: ForInit<S>,
+        pub exp1: Option<Exp<S>>,
+        pub exp2: Option<Exp<S>>,
+        pub body: Statement<S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum ForInit<'a, S: TypeState> {
-        Decl(VarDecl<'a, S>),
-        Exp(Option<Exp<'a, S>>),
+    pub enum ForInit<S: TypeState> {
+        Decl(VarDecl<S>),
+        Exp(Option<Exp<S>>),
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct LabelStmt<'a, S: TypeState> {
-        pub label: Label<'a, S>,
-        pub stmt: Statement<'a, S>,
+    pub struct LabelStmt<S: TypeState> {
+        pub label: Label<S>,
+        pub stmt: Statement<S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum Label<'a, S: TypeState> {
+    pub enum Label<S: TypeState> {
         Raw(RawLabel),
-        Case(CaseLabel<'a, S>),
+        Case(CaseLabel<S>),
     }
 
     #[derive(Debug, Spanned)]
@@ -373,64 +373,64 @@ mod ast {
 
     #[derive(Debug)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct ExpType<'a, S: TypeState>(pub S::Type<'a>);
+    pub struct ExpType<S: TypeState>(pub S::Type);
 
     /// Exp is special, since its AST doesn't exactly correspond with the grammar, so we define it
     /// separately
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
     #[include()]
-    pub enum Exp<'a, S: TypeState> {
+    pub enum Exp<S: TypeState> {
         Constant {
             constant: Constant,
             span: Span,
-            ty: ExpType<'a, S>,
+            ty: ExpType<S>,
         },
         Cast {
             target_ty: TypeSpecifier,
-            exp: Box<Exp<'a, S>>,
+            exp: Box<Exp<S>>,
             span: Span,
-            ty: ExpType<'a, S>,
+            ty: ExpType<S>,
         },
         Var {
             // I don't really want to do this, but to get unused variables to work right, I have no
             // other choice unfortunately...
             ident: String,
             span: Span,
-            ty: ExpType<'a, S>,
+            ty: ExpType<S>,
         },
         Unary {
             op: UnaryOp,
-            exp: Box<Exp<'a, S>>,
+            exp: Box<Exp<S>>,
             span: Span,
-            ty: ExpType<'a, S>,
+            ty: ExpType<S>,
         },
         Binary {
-            lhs: Box<Exp<'a, S>>,
+            lhs: Box<Exp<S>>,
             op: BinaryOp,
-            rhs: Box<Exp<'a, S>>,
+            rhs: Box<Exp<S>>,
             span: Span,
-            ty: ExpType<'a, S>,
+            ty: ExpType<S>,
         },
         Ternary {
-            condition: Box<Exp<'a, S>>,
-            true_case: Box<Exp<'a, S>>,
-            false_case: Box<Exp<'a, S>>,
+            condition: Box<Exp<S>>,
+            true_case: Box<Exp<S>>,
+            false_case: Box<Exp<S>>,
             span: Span,
-            ty: ExpType<'a, S>,
+            ty: ExpType<S>,
         },
         Assignment {
-            lhs: Box<Exp<'a, S>>, // Semantic analysis ensures this is a proper LValue
+            lhs: Box<Exp<S>>, // Semantic analysis ensures this is a proper LValue
             op: AssignmentOp,
-            rhs: Box<Exp<'a, S>>,
+            rhs: Box<Exp<S>>,
             span: Span,
-            ty: ExpType<'a, S>,
+            ty: ExpType<S>,
         },
         FunctionCall {
             ident: (String, Span),
-            args: CommaDelimited<Exp<'a, S>>,
+            args: CommaDelimited<Exp<S>>,
             span: Span,
-            ty: ExpType<'a, S>,
+            ty: ExpType<S>,
         },
     }
 
@@ -449,8 +449,8 @@ mod ast {
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum CaseLabel<'a, S: TypeState> {
-        Case(Exp<'a, S>),
+    pub enum CaseLabel<S: TypeState> {
+        Case(Exp<S>),
         Default(Span),
         Labeled(String, Span),
     }
@@ -479,14 +479,14 @@ macro_rules! unparseable {
         }
     };
 }
-parse_times!(Program<'static, Untyped>: *<declarations: Vec<Declaration<'static, Untyped>>>);
-parse_plus!(Declaration<'static, Untyped>:
-    +<VarDecl>: Var,
-    +<FunctionDecl>: Function,
+parse_times!(Program<Untyped>: *<declarations: Vec<Declaration<Untyped>>>);
+parse_plus!(Declaration<Untyped>:
+    +<VarDecl<Untyped>>: Var,
+    +<FunctionDecl<Untyped>>: Function,
 );
-parse_times!(VarDecl<'static, Untyped>: *<ty: TypeAndStorage> *{name: Ident(_ = String)} *<init: Initializer<'static, Untyped>>);
+parse_times!(VarDecl<Untyped>: *<ty: TypeAndStorage> *{name: Ident(_ = String)} *<init: Initializer<Untyped>>);
 
-impl FromTokens<Token, ParseError> for Initializer<'static, Untyped> {
+impl FromTokens<Token, ParseError> for Initializer<Untyped> {
     fn from_tokens<'a>(
         ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
     ) -> Result<Self, ParseError>
@@ -506,7 +506,7 @@ impl FromTokens<Token, ParseError> for Initializer<'static, Untyped> {
             |iter| {
                 let mut span = Span::empty();
                 parse_multiple!(&mut iter, span, {
-                    *Equal *<exp: Exp> *Semicolon
+                    *Equal *<exp: Exp<Untyped>> *Semicolon
                 });
                 Ok(Initializer::Defined(exp, span))
             },
@@ -514,7 +514,7 @@ impl FromTokens<Token, ParseError> for Initializer<'static, Untyped> {
     }
 }
 
-impl<'a, S: TypeState> ToTokens<Token> for Initializer<'a, S> {
+impl ToTokens<Token> for Initializer<Untyped> {
     fn to_tokens(self) -> impl Iterator<Item = Token> {
         use Token::*;
         let out: Box<dyn Iterator<Item = Token>> = match self {
@@ -527,9 +527,9 @@ impl<'a, S: TypeState> ToTokens<Token> for Initializer<'a, S> {
     }
 }
 
-parse_times!(FunctionDecl<'static, Untyped>:
+parse_times!(FunctionDecl<Untyped>:
     *<ty: TypeAndStorage> *{name: Ident(_ = String)} *OpenParen *<args: FunctionDeclArgs> *CloseParen
-        *<body: FunctionBody<'static, Untyped>>
+        *<body: FunctionBody<Untyped>>
 );
 parse_plus!(FunctionDeclArgs:
     +KeywordVoid: Void,
@@ -567,9 +567,9 @@ impl FunctionDeclArgs {
 }
 
 parse_times!(DeclArg: *<ty: TypeSpecifier> *{name: Ident(_ = String)});
-parse_plus!(FunctionBody<'static, Untyped>:
+parse_plus!(FunctionBody<Untyped>:
     +Semicolon: Declared,
-    +<Block<'static, Untyped>>: Defined,
+    +<Block<Untyped>>: Defined,
 );
 
 #[derive(Spanned)]
@@ -695,30 +695,30 @@ impl ToTokens<Token> for TypeAndStorage {
     }
 }
 
-parse_times!(Block<'static, Untyped>: *OpenBrace *<items: Vec<BlockItem<'static, Untyped>>> *CloseBrace);
-parse_plus!(BlockItem<'static, Untyped>:
-    +<Box<Statement<'static, Untyped>>>: Statement,
-    +<Box<Declaration>>: Declaration,
+parse_times!(Block<Untyped>: *OpenBrace *<items: Vec<BlockItem<Untyped>>> *CloseBrace);
+parse_plus!(BlockItem<Untyped>:
+    +<Box<Statement<Untyped>>>: Statement,
+    +<Box<Declaration<Untyped>>>: Declaration,
 );
-parse_plus!(Statement<'static, Untyped>:
-    +<Box<ReturnStmt>>: ReturnStmt,
-    +<Box<ExpressionStmt>>: ExpressionStmt,
-    +<Box<IfStmt>>: IfStmt,
+parse_plus!(Statement<Untyped>:
+    +<Box<ReturnStmt<Untyped>>>: ReturnStmt,
+    +<Box<ExpressionStmt<Untyped>>>: ExpressionStmt,
+    +<Box<IfStmt<Untyped>>>: IfStmt,
     +<Box<BreakStmt>>: BreakStmt,
     +<Box<ContinueStmt>>: ContinueStmt,
-    +<Box<WhileStmt>>: WhileStmt,
-    +<Box<DoWhileStmt>>: DoWhileStmt,
-    +<Box<ForStmt>>: ForStmt,
-    +<Box<SwitchStmt>>: SwitchStmt,
-    +<Box<Block>>: Block,
-    +<Box<LabelStmt>>: LabelStmt,
+    +<Box<WhileStmt<Untyped>>>: WhileStmt,
+    +<Box<DoWhileStmt<Untyped>>>: DoWhileStmt,
+    +<Box<ForStmt<Untyped>>>: ForStmt,
+    +<Box<SwitchStmt<Untyped>>>: SwitchStmt,
+    +<Box<Block<Untyped>>>: Block,
+    +<Box<LabelStmt<Untyped>>>: LabelStmt,
     +<Box<GotoStmt>>: GotoStmt,
     +<Box<NullStmt>>: NullStmt,
 );
-parse_times!(ReturnStmt<'static, Untyped>: *KeywordReturn *<exp: Exp> *Semicolon);
-parse_times!(ExpressionStmt<'static, Untyped>: *<exp: Exp> *Semicolon);
+parse_times!(ReturnStmt<Untyped>: *KeywordReturn *<exp: Exp<Untyped>> *Semicolon);
+parse_times!(ExpressionStmt<Untyped>: *<exp: Exp<Untyped>> *Semicolon);
 
-impl FromTokens<Token, ParseError> for IfStmt<'static, Untyped> {
+impl FromTokens<Token, ParseError> for IfStmt<Untyped> {
     fn from_tokens<'a>(
         ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
     ) -> Result<Self, ParseError>
@@ -727,13 +727,13 @@ impl FromTokens<Token, ParseError> for IfStmt<'static, Untyped> {
     {
         let mut span = Span::empty();
         parse_multiple!(ts, span, {
-            *KeywordIf *OpenParen *<guard: Exp> *CloseParen *<body_true: Statement>
+            *KeywordIf *OpenParen *<guard: Exp<Untyped>> *CloseParen *<body_true: Statement<Untyped>>
         });
 
         let mut iter = ts.clone();
         let body_false = (|| -> Result<_, ParseError> {
             parse_multiple!(&mut iter, span, {
-                *KeywordElse *<body_false: Statement>
+                *KeywordElse *<body_false: Statement<Untyped>>
             });
             *ts = iter;
             Ok(body_false)
@@ -749,7 +749,7 @@ impl FromTokens<Token, ParseError> for IfStmt<'static, Untyped> {
     }
 }
 
-impl ToTokens<Token> for IfStmt<'static, Untyped> {
+impl ToTokens<Token> for IfStmt<Untyped> {
     fn to_tokens(self) -> impl Iterator<Item = Token> {
         use Token::*;
         let IfStmt {
@@ -773,14 +773,14 @@ impl ToTokens<Token> for IfStmt<'static, Untyped> {
     }
 }
 
-parse_times!(SwitchStmt<'static, Untyped>: *KeywordSwitch *<ctx: Option<SwitchContext>> *<label: Option<LoopLabel>> *OpenParen *<case: Exp> *CloseParen *<body: Statement>);
+parse_times!(SwitchStmt<Untyped>: *KeywordSwitch *<ctx: Option<SwitchContext>> *<label: Option<LoopLabel>> *OpenParen *<case: Exp<Untyped>> *CloseParen *<body: Statement<Untyped>>);
 parse_times!(BreakStmt: *KeywordBreak *<label: Option<LoopLabel>> *Semicolon);
 parse_times!(ContinueStmt: *KeywordContinue *<label: Option<LoopLabel>> *Semicolon);
-parse_times!(WhileStmt<'static, Untyped>: *KeywordWhile *<label: Option<LoopLabel>> *OpenParen *<guard: Exp> *CloseParen *<body: Statement>);
-parse_times!(DoWhileStmt<'static, Untyped>: *KeywordDo *<body: Statement> *KeywordWhile *<label: Option<LoopLabel>> *OpenParen *<guard: Exp> *CloseParen *Semicolon);
-parse_times!(ForStmt<'static, Untyped>: *KeywordFor *<label: Option<LoopLabel>> *OpenParen *<init: ForInit> *<exp1: Option<Exp>> *Semicolon *<exp2: Option<Exp>> *CloseParen *<body: Statement>);
+parse_times!(WhileStmt<Untyped>: *KeywordWhile *<label: Option<LoopLabel>> *OpenParen *<guard: Exp<Untyped>> *CloseParen *<body: Statement<Untyped>>);
+parse_times!(DoWhileStmt<Untyped>: *KeywordDo *<body: Statement<Untyped>> *KeywordWhile *<label: Option<LoopLabel>> *OpenParen *<guard: Exp<Untyped>> *CloseParen *Semicolon);
+parse_times!(ForStmt<Untyped>: *KeywordFor *<label: Option<LoopLabel>> *OpenParen *<init: ForInit<Untyped>> *<exp1: Option<Exp<Untyped>>> *Semicolon *<exp2: Option<Exp<Untyped>>> *CloseParen *<body: Statement<Untyped>>);
 
-impl FromTokens<Token, ParseError> for ForInit<'static, Untyped> {
+impl FromTokens<Token, ParseError> for ForInit<Untyped> {
     fn from_tokens<'a>(
         ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
     ) -> Result<Self, ParseError>
@@ -799,7 +799,7 @@ impl FromTokens<Token, ParseError> for ForInit<'static, Untyped> {
             |iter| {
                 let mut _span = Span::empty();
                 parse_multiple!(&mut iter, _span, {
-                    *<exp: Option<Exp>> *Semicolon
+                    *<exp: Option<Exp<Untyped>>> *Semicolon
                 });
                 Ok(ForInit::Exp(exp))
             },
@@ -807,7 +807,7 @@ impl FromTokens<Token, ParseError> for ForInit<'static, Untyped> {
     }
 }
 
-impl ToTokens<Token> for ForInit<'static, Untyped> {
+impl ToTokens<Token> for ForInit<Untyped> {
     fn to_tokens(self) -> impl Iterator<Item = Token> {
         let out: Box<dyn Iterator<Item = Token>> = match self {
             ForInit::Decl(decl) => Box::new(decl.to_tokens()),
@@ -817,10 +817,10 @@ impl ToTokens<Token> for ForInit<'static, Untyped> {
     }
 }
 
-parse_times!(LabelStmt<'static, Untyped>: *<label: Label> *Colon *<stmt: Statement>);
-parse_plus!(Label<'static, Untyped>:
+parse_times!(LabelStmt<Untyped>: *<label: Label<Untyped>> *Colon *<stmt: Statement<Untyped>>);
+parse_plus!(Label<Untyped>:
     +<RawLabel>: Raw,
-    +<CaseLabel<'static, Untyped>>: Case,
+    +<CaseLabel<Untyped>>: Case,
 );
 parse_times!(RawLabel: *{label: Ident(_ = String)});
 
@@ -989,7 +989,7 @@ impl BinaryTok {
     }
 }
 
-impl Exp<'static, Untyped> {
+impl Exp<Untyped> {
     fn parse_primary<'a>(
         ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
     ) -> Result<Self, ParseError> {
@@ -1024,7 +1024,7 @@ impl Exp<'static, Untyped> {
                 parse_multiple!(&mut iter, span, {
                     *{ident: Ident(_ = String)}
                     *OpenParen
-                    *<args: CommaDelimited<Exp>>
+                    *<args: CommaDelimited<Exp<Untyped>>>
                     *CloseParen
                 });
 
@@ -1191,7 +1191,7 @@ impl Exp<'static, Untyped> {
     }
 }
 
-impl FromTokens<Token, ParseError> for Exp<'static, Untyped> {
+impl FromTokens<Token, ParseError> for Exp<Untyped> {
     fn from_tokens<'a>(
         ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
     ) -> Result<Self, ParseError>
@@ -1205,7 +1205,7 @@ impl FromTokens<Token, ParseError> for Exp<'static, Untyped> {
     }
 }
 
-impl ToTokens<Token> for Exp<'static, Untyped> {
+impl ToTokens<Token> for Exp<Untyped> {
     fn to_tokens(self) -> impl Iterator<Item = Token> {
         use Exp::*;
         use Token::*;
@@ -1314,7 +1314,7 @@ impl ToTokens<Token> for LoopLabel {
     }
 }
 
-impl FromTokens<Token, ParseError> for CaseLabel<'static, Untyped> {
+impl FromTokens<Token, ParseError> for CaseLabel<Untyped> {
     fn from_tokens<'a>(
         ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
     ) -> Result<Self, ParseError>
@@ -1341,7 +1341,7 @@ impl FromTokens<Token, ParseError> for CaseLabel<'static, Untyped> {
     }
 }
 
-impl<'a, S: TypeState> ToTokens<Token> for CaseLabel<'a, S> {
+impl ToTokens<Token> for CaseLabel<Untyped> {
     fn to_tokens(self) -> impl Iterator<Item = Token> {
         let out: Box<dyn Iterator<Item = Token>> = match self {
             CaseLabel::Case(exp) => Box::new(once(Token::KeywordCase).chain(exp.to_tokens())),
@@ -1360,7 +1360,7 @@ impl ToTokens<Token> for SwitchContext {
     }
 }
 
-pub fn parse(tokens: &Vec<(Token, Span)>) -> Result<Program<'static, Untyped>, ParseError> {
+pub fn parse(tokens: &Vec<(Token, Span)>) -> Result<Program<Untyped>, ParseError> {
     let mut ts = as_cloneable(tokens);
     Program::from_tokens(&mut ts).and_then(|p| match ts.next() {
         Some((token, span)) => Err(ParseError::ExtraToken {

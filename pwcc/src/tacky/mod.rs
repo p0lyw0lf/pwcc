@@ -25,7 +25,7 @@ impl Program {
 }
 
 impl From<WithSymbolTable<'_, parser::Program<Typed>>> for Program {
-    fn from(v: WithSymbolTable<'_, parser::Program<Typed>) -> Self {
+    fn from(v: WithSymbolTable<'_, parser::Program<Typed>>) -> Self {
         let WithSymbolTable {
             symbol_table,
             value: program,
@@ -101,9 +101,9 @@ pub struct Function {
     pub body: Instructions,
 }
 
-impl TryFrom<WithSymbolTable<'_, parser::FunctionDecl>> for Function {
+impl TryFrom<WithSymbolTable<'_, parser::FunctionDecl<Typed>>> for Function {
     type Error = ();
-    fn try_from(v: WithSymbolTable<'_, parser::FunctionDecl>) -> Result<Self, Self::Error> {
+    fn try_from(v: WithSymbolTable<'_, parser::FunctionDecl<Typed>>) -> Result<Self, Self::Error> {
         let WithSymbolTable {
             symbol_table,
             value: function,
@@ -298,7 +298,7 @@ impl Instructions {
     fn from_function(
         symbol_table: &type_check::SymbolTable,
         tf: TemporaryFactory,
-        body: parser::FunctionBody,
+        body: parser::FunctionBody<Typed>,
     ) -> Self {
         let instructions = Vec::<Instruction>::new();
         let mut ctx = ChompContext {
@@ -344,7 +344,7 @@ where
     }
 }
 
-impl Chompable for parser::BlockItem {
+impl Chompable for parser::BlockItem<Typed> {
     type Output = ();
     fn chomp<'s, 't>(self, ctx: &mut ChompContext<'s, 't>) -> Self::Output {
         use parser::BlockItem::*;
@@ -355,7 +355,7 @@ impl Chompable for parser::BlockItem {
     }
 }
 
-impl Chompable for parser::Declaration {
+impl Chompable for parser::Declaration<Typed> {
     type Output = ();
     fn chomp<'s, 't>(self, ctx: &mut ChompContext<'s, 't>) -> Self::Output {
         use parser::Declaration::*;
@@ -366,7 +366,7 @@ impl Chompable for parser::Declaration {
     }
 }
 
-impl Chompable for parser::VarDecl {
+impl Chompable for parser::VarDecl<Typed> {
     type Output = ();
     fn chomp<'s, 't>(self, ctx: &mut ChompContext<'s, 't>) -> Self::Output {
         use parser::Initializer::*;
@@ -386,7 +386,7 @@ impl Chompable for parser::VarDecl {
     }
 }
 
-impl Chompable for parser::FunctionBody {
+impl Chompable for parser::FunctionBody<Typed> {
     type Output = ();
     fn chomp<'s, 't>(self, ctx: &mut ChompContext<'s, 't>) -> Self::Output {
         use parser::FunctionBody::*;
@@ -405,7 +405,7 @@ impl Chompable for parser::FunctionBody {
     }
 }
 
-impl Chompable for parser::Statement {
+impl Chompable for parser::Statement<Typed> {
     type Output = ();
     fn chomp<'s, 't>(self, ctx: &mut ChompContext<'s, 't>) -> Self::Output {
         use parser::Statement::*;
@@ -616,7 +616,7 @@ impl Chompable for parser::Statement {
 
 /// Takes in an expression, list of instructions, and the next temporary available, and returns the
 /// final value of the expression.
-impl Chompable for parser::Exp {
+impl Chompable for parser::Exp<Typed> {
     type Output = Val;
     fn chomp<'s, 't>(self, ctx: &mut ChompContext<'s, 't>) -> Self::Output {
         use Instruction::*;
@@ -624,11 +624,13 @@ impl Chompable for parser::Exp {
             parser::Exp::Constant {
                 constant,
                 span: _span,
+                ty: _ty,
             } => Val::Constant(constant.to_isize()),
             parser::Exp::Cast {
-                ty: _ty,
+                target_ty: _target_ty,
                 exp: _exp,
                 span: _span,
+                ty: _ty,
             } => todo!(),
             parser::Exp::Unary {
                 op:
@@ -639,6 +641,7 @@ impl Chompable for parser::Exp {
                     ),
                 exp,
                 span: _span,
+                ty: _ty,
             } => {
                 let src = exp.chomp(ctx);
                 let dst = ctx.tf.next_temp();
@@ -660,6 +663,7 @@ impl Chompable for parser::Exp {
                     ),
                 exp,
                 span: _span,
+                ty: _ty,
             } => match *exp {
                 parser::Exp::Var { ident, .. } => {
                     let src = ctx.var(&ident);
@@ -699,6 +703,7 @@ impl Chompable for parser::Exp {
                 op: parser::UnaryOp::Postfix(op),
                 exp,
                 span: _span,
+                ty: _ty,
             } => match *exp {
                 parser::Exp::Var { ident, .. } => {
                     let src = ctx.var(&ident);
@@ -744,6 +749,7 @@ impl Chompable for parser::Exp {
                 op: op @ (parser::BinaryOp::LogicAnd(_) | parser::BinaryOp::LogicOr(_)),
                 rhs,
                 span: _span,
+                ty: _ty,
             } => {
                 let is_and = matches!(op, parser::BinaryOp::LogicAnd(_));
 
@@ -800,6 +806,7 @@ impl Chompable for parser::Exp {
                 op,
                 rhs,
                 span: _span,
+                ty: _ty,
             } => {
                 let src1 = lhs.chomp(ctx);
                 let src2 = rhs.chomp(ctx);
@@ -834,8 +841,18 @@ impl Chompable for parser::Exp {
 
                 Val::Var(dst)
             }
-            parser::Exp::Var { ident, span: _span } => ctx.var(&ident),
-            parser::Exp::Assignment { lhs, op, rhs, span } => match *lhs {
+            parser::Exp::Var {
+                ident,
+                span: _span,
+                ty: _ty,
+            } => ctx.var(&ident),
+            parser::Exp::Assignment {
+                lhs,
+                op,
+                rhs,
+                span,
+                ty,
+            } => match *lhs {
                 parser::Exp::Var { ref ident, .. } => {
                     let dst = ctx.var(ident);
                     // Just `dst` again, but written in a way that I'm not tempted to impl Clone
@@ -850,6 +867,7 @@ impl Chompable for parser::Exp {
                                 .expect("to convert AssignmentOp to BinaryOp"),
                             rhs,
                             span,
+                            ty,
                         },
                     };
                     let src = rhs.chomp(ctx);
@@ -863,6 +881,7 @@ impl Chompable for parser::Exp {
                 true_case,
                 false_case,
                 span: _span,
+                ty: _ty,
             } => {
                 let condition = condition.chomp(ctx).chomp(ctx);
                 let result = ctx.tf.next_temp();
@@ -895,6 +914,7 @@ impl Chompable for parser::Exp {
                 ident,
                 args,
                 span: _span,
+                ty: _ty,
             } => {
                 let vals = args
                     .0

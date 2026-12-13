@@ -13,6 +13,7 @@ use crate::parser::ForStmt;
 use crate::parser::FunctionBody;
 use crate::parser::FunctionDecl;
 use crate::parser::StorageClass;
+use crate::parser::Untyped;
 use crate::parser::VarDecl;
 use crate::parser::visit_mut::VisitMut;
 use crate::semantic::SemanticError;
@@ -165,7 +166,7 @@ impl From<IdentResolution> for Result<(), SemanticErrors> {
 }
 
 impl VisitMut for IdentResolution {
-    fn visit_mut_var_decl_pre(&mut self, decl: &mut VarDecl) {
+    fn visit_mut_var_decl_pre(&mut self, decl: &mut VarDecl<Untyped>) {
         if self.nesting_level == 0 {
             // at file scope
             // will deal with storage incompatibilities in type-checking pass
@@ -203,7 +204,7 @@ impl VisitMut for IdentResolution {
         }
     }
 
-    fn visit_mut_function_decl_pre(&mut self, fn_decl: &mut FunctionDecl) {
+    fn visit_mut_function_decl_pre(&mut self, fn_decl: &mut FunctionDecl<Untyped>) {
         if self.ident_map.parent.is_some() && !matches!(fn_decl.body, FunctionBody::Declared(_)) {
             self.errs
                 .push(Error::LocalFunctionDefinition(fn_decl.span()).into());
@@ -243,7 +244,7 @@ impl VisitMut for IdentResolution {
         }
     }
 
-    fn visit_mut_function_decl_post(&mut self, fn_decl: &mut FunctionDecl) {
+    fn visit_mut_function_decl_post(&mut self, fn_decl: &mut FunctionDecl<Untyped>) {
         match fn_decl.body {
             // There was already an exit_scope() called from exiting the body.
             FunctionBody::Defined(_) => {}
@@ -270,7 +271,7 @@ impl VisitMut for IdentResolution {
                 .new_mapping(&mut self.factory, decl.name.clone(), Linkage::None);
     }
 
-    fn visit_mut_exp_pre(&mut self, exp: &mut Exp) {
+    fn visit_mut_exp_pre(&mut self, exp: &mut Exp<Untyped>) {
         match exp {
             // Make sure all assignments are to Var, and nothing else
             Exp::Assignment { lhs, .. } => match **lhs {
@@ -281,7 +282,7 @@ impl VisitMut for IdentResolution {
             },
             // Replace all instantiations of Var with their unique name as determined by the
             // declaration
-            Exp::Var { ident, span }
+            Exp::Var { ident, span, .. }
             | Exp::FunctionCall {
                 ident: (ident, span),
                 ..
@@ -303,15 +304,15 @@ impl VisitMut for IdentResolution {
         };
     }
 
-    fn visit_mut_for_stmt_pre(&mut self, _for_stmt: &mut ForStmt) {
+    fn visit_mut_for_stmt_pre(&mut self, _for_stmt: &mut ForStmt<Untyped>) {
         self.ident_map.enter_scope();
     }
 
-    fn visit_mut_for_stmt_post(&mut self, _for_stmt: &mut ForStmt) {
+    fn visit_mut_for_stmt_post(&mut self, _for_stmt: &mut ForStmt<Untyped>) {
         self.ident_map.exit_scope();
     }
 
-    fn visit_mut_block_pre(&mut self, _block: &mut Block) {
+    fn visit_mut_block_pre(&mut self, _block: &mut Block<Untyped>) {
         self.nesting_level += 1;
         if self.in_function_args {
             self.in_function_args = false;
@@ -320,7 +321,7 @@ impl VisitMut for IdentResolution {
         }
     }
 
-    fn visit_mut_block_post(&mut self, _block: &mut Block) {
+    fn visit_mut_block_post(&mut self, _block: &mut Block<Untyped>) {
         self.nesting_level -= 1;
         self.ident_map.exit_scope();
     }

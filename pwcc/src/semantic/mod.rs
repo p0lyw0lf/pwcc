@@ -12,6 +12,8 @@ use functional::TryFunctor;
 use crate::parser::FunctionBody;
 use crate::parser::FunctionDecl;
 use crate::parser::Program;
+use crate::parser::Typed;
+use crate::parser::Untyped;
 use crate::parser::visit_mut::VisitMutBuilder;
 use crate::parser::visit_mut::VisitMutExt;
 
@@ -26,7 +28,9 @@ pub mod type_check;
 #[cfg(test)]
 mod test;
 
-pub fn validate(mut p: Program) -> Result<(Program, type_check::SymbolTable), SemanticErrors> {
+pub fn validate(
+    mut p: Program<Untyped>,
+) -> Result<(Program<Typed>, type_check::SymbolTable), SemanticErrors> {
     let outer_result = {
         let mut visitor = VisitMutBuilder::visit_mut_for_init_pre(storage_check::check_for_init)
             .chain(VisitMutBuilder::visit_mut_exp_pre(
@@ -42,7 +46,7 @@ pub fn validate(mut p: Program) -> Result<(Program, type_check::SymbolTable), Se
 
     // TODO: make these passes work alongside the rest, by resetting state when going into a new
     // function.
-    let inner_result = p.try_fmap(|f: FunctionDecl| -> Result<_, SemanticErrors> {
+    let inner_result = p.try_fmap(|f: FunctionDecl<Untyped>| -> Result<_, SemanticErrors> {
         if matches!(f.body, FunctionBody::Declared(_)) {
             return Ok(f);
         }

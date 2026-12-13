@@ -10,6 +10,7 @@ use crate::parser::DeclArg;
 use crate::parser::Exp;
 use crate::parser::Initializer;
 use crate::parser::StorageClass;
+use crate::parser::Untyped;
 use crate::parser::visit_mut::VisitMut;
 use crate::semantic::SemanticError;
 use crate::semantic::SemanticErrors;
@@ -196,15 +197,15 @@ impl From<TypeChecker> for Result<SymbolTable, SemanticErrors> {
 }
 
 impl VisitMut for TypeChecker {
-    fn visit_mut_block_pre(&mut self, _block: &mut crate::parser::Block) {
+    fn visit_mut_block_pre(&mut self, _block: &mut crate::parser::Block<Untyped>) {
         self.nesting_level += 1;
     }
 
-    fn visit_mut_block_post(&mut self, _block: &mut crate::parser::Block) {
+    fn visit_mut_block_post(&mut self, _block: &mut crate::parser::Block<Untyped>) {
         self.nesting_level -= 1;
     }
 
-    fn visit_mut_var_decl_pre(&mut self, decl: &mut crate::parser::VarDecl) {
+    fn visit_mut_var_decl_pre(&mut self, decl: &mut crate::parser::VarDecl<Untyped>) {
         let name = decl.name.0.clone();
 
         // Extracts a VarAttr from an existing declaration, or returns with an error.
@@ -466,12 +467,13 @@ impl VisitMut for TypeChecker {
         );
     }
 
-    fn visit_mut_exp_pre(&mut self, exp: &mut Exp) {
+    fn visit_mut_exp_pre(&mut self, exp: &mut Exp<Untyped>) {
         match exp {
             Exp::FunctionCall {
                 ident,
                 args,
-                span: _,
+                span: _span,
+                ty: _ty,
             } => {
                 let ty = match self.symbol_table.get_symbol(&ident.0) {
                     Some(decl) => &decl.ty,
@@ -509,7 +511,11 @@ impl VisitMut for TypeChecker {
                     }
                 }
             }
-            Exp::Var { ident, span } => {
+            Exp::Var {
+                ident,
+                span,
+                ty: _ty,
+            } => {
                 let ty = match self.symbol_table.get_symbol(ident) {
                     Some(decl) => &decl.ty,
                     None => {

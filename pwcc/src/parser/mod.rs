@@ -109,13 +109,6 @@ mod ast {
         Extern(Span),
     }
 
-    #[derive(Debug, Spanned)]
-    #[cfg_attr(test, derive(PartialEq))]
-    pub enum Specifier {
-        Type(TypeSpecifier),
-        Storage(StorageClass),
-    }
-
     /// Just Storage for now, because everything is still int-typed.
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
@@ -444,7 +437,9 @@ macro_rules! unparseable {
             where
                 Token: 'a,
             {
-                Err(ParseError::NoMatches)
+                Err(ParseError::NoMatches {
+                    span: Span::empty(),
+                })
             }
         }
     };
@@ -465,7 +460,9 @@ impl FromTokens<Token, ParseError> for Initializer {
     {
         parse_choices!(
             ts,
-            Err(ParseError::NoMatches),
+            Err(ParseError::NoMatches {
+                span: Span::empty()
+            }),
             |iter| {
                 let mut span = Span::empty();
                 parse_token!(iter, span, Semicolon)?;
@@ -540,22 +537,67 @@ parse_plus!(FunctionBody:
     +<Block>: Defined,
 );
 
-parse_plus!(TypeSpecifier:
+#[derive(Spanned)]
+enum Specifier {
+    Type(RawTypeSpecifier),
+    Storage(StorageClass),
+}
+parse_plus!(Specifier:
+    +<RawTypeSpecifier>: Type,
+    +<StorageClass>: Storage,
+);
+
+#[derive(Spanned)]
+enum RawTypeSpecifier {
+    Int(Span),
+    Long(Span),
+}
+parse_plus!(RawTypeSpecifier:
     +KeywordInt: Int,
     +KeywordLong: Long,
 );
 
 impl TypeSpecifier {
-    fn of_raw(raw_tys: Vec<TypeSpecifier>, span: Span) -> Result<Self, ParseError> {
-        use TypeSpecifier::*;
+    fn of_raw(raw_tys: Vec<RawTypeSpecifier>, span: Span) -> Result<Self, ParseError> {
+        use RawTypeSpecifier::*;
         match &raw_tys[..] {
-            [Int(_)] => Ok(Int(span)),
-            [Long(_)] | [Long(_), Int(_)] | [Int(_), Long(_)] => Ok(Long(span)),
+            [Int(_)] => Ok(TypeSpecifier::Int(span)),
+            [Long(_)] | [Long(_), Int(_)] | [Int(_), Long(_)] => Ok(TypeSpecifier::Long(span)),
             [] => Err(ParseError::MissingToken {
                 expected: Token::KeywordInt,
             }),
-            _ => Err(ParseError::NoMatches),
+            _ => Err(ParseError::NoMatches { span }),
         }
+    }
+
+    fn to_raw(self) -> RawTypeSpecifier {
+        match self {
+            TypeSpecifier::Int(span) => RawTypeSpecifier::Int(span),
+            TypeSpecifier::Long(span) => RawTypeSpecifier::Long(span),
+        }
+    }
+}
+
+impl FromTokens<Token, ParseError> for TypeSpecifier {
+    fn from_tokens<'a>(
+        ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
+    ) -> Result<Self, ParseError>
+    where
+        Token: 'a,
+    {
+        let mut iter = ts.clone();
+        let mut span = Span::empty();
+        parse_multiple!(&mut iter, span, { *<raw_tys: Vec<RawTypeSpecifier>> });
+        let ty = TypeSpecifier::of_raw(raw_tys, span)?;
+
+        *ts = iter;
+        Ok(ty)
+    }
+}
+
+impl ToTokens<Token> for TypeSpecifier {
+    fn to_tokens(self) -> impl Iterator<Item = Token> {
+        self.to_raw().to_tokens()
     }
 }
 
@@ -565,19 +607,14 @@ parse_plus!(StorageClass:
 );
 
 impl StorageClass {
-    fn of_raw(raw_storage: Vec<StorageClass>) -> Result<Option<Self>, ParseError> {
+    fn of_raw(raw_storage: Vec<StorageClass>, span: Span) -> Result<Option<Self>, ParseError> {
         if raw_storage.len() > 1 {
-            Err(ParseError::NoMatches)
+            Err(ParseError::NoMatches { span })
         } else {
             Ok(raw_storage.into_iter().next())
         }
     }
 }
-
-parse_plus!(Specifier:
-    +<TypeSpecifier>: Type,
-    +<StorageClass>: Storage,
-);
 
 impl FromTokens<Token, ParseError> for TypeAndStorage {
     fn from_tokens<'a>(
@@ -591,10 +628,11 @@ impl FromTokens<Token, ParseError> for TypeAndStorage {
 
         parse_multiple!(&mut iter, span, { *<specifiers: Vec<Specifier>> });
 
-        let mut raw_tys = Vec::<TypeSpecifier>::new();
+        let mut raw_tys = Vec::<RawTypeSpecifier>::new();
         let mut raw_storage = Vec::<StorageClass>::new();
 
         let mut ty_span = Span::empty();
+        let mut storage_span = Span::empty();
         for specifier in specifiers.into_iter() {
             match specifier {
                 Specifier::Type(type_specifier) => {
@@ -602,13 +640,14 @@ impl FromTokens<Token, ParseError> for TypeAndStorage {
                     raw_tys.push(type_specifier);
                 }
                 Specifier::Storage(storage) => {
+                    storage_span.sconcat(storage.span());
                     raw_storage.push(storage);
                 }
             }
         }
 
         let ty = TypeSpecifier::of_raw(raw_tys, ty_span)?;
-        let storage = StorageClass::of_raw(raw_storage)?;
+        let storage = StorageClass::of_raw(raw_storage, storage_span)?;
 
         *ts = iter;
         Ok(TypeAndStorage { ty, storage, span })
@@ -715,7 +754,9 @@ impl FromTokens<Token, ParseError> for ForInit {
     {
         parse_choices!(
             ts,
-            Err(ParseError::NoMatches),
+            Err(ParseError::NoMatches {
+                span: Span::empty()
+            }),
             |iter| {
                 let decl = VarDecl::from_tokens(&mut iter)?;
                 Ok(ForInit::Decl(decl))
@@ -925,7 +966,9 @@ impl FromTokens<Token, ParseError> for Exp {
         ) -> Result<Exp, ParseError> {
             parse_choices!(
                 ts,
-                Err(ParseError::NoMatches),
+                Err(ParseError::NoMatches {
+                    span: Span::empty()
+                }),
                 |iter| {
                     let mut span = Span::empty();
                     parse_multiple!(&mut iter, span, { *<constant: Constant> });
@@ -1003,7 +1046,9 @@ impl FromTokens<Token, ParseError> for Exp {
         ) -> Result<Exp, ParseError> {
             parse_choices!(
                 ts,
-                Err(ParseError::NoMatches),
+                Err(ParseError::NoMatches {
+                    span: Span::empty()
+                }),
                 |iter| {
                     let prefix = PrefixOp::from_tokens(&mut iter)?;
                     let exp = parse_unary(&mut iter)?;
@@ -1017,7 +1062,7 @@ impl FromTokens<Token, ParseError> for Exp {
                 },
                 |iter| {
                     let mut span = Span::empty();
-                    parse_multiple!(&mut iter, span, { *OpenParen *<raw_tys: Vec<TypeSpecifier>> *CloseParen });
+                    parse_multiple!(&mut iter, span, { *OpenParen *<raw_tys: Vec<RawTypeSpecifier>> *CloseParen });
                     let ty = TypeSpecifier::of_raw(raw_tys, span)?;
                     let exp = parse_unary(&mut iter)?;
                     span.sconcat(exp.span());
@@ -1210,7 +1255,9 @@ impl FromTokens<Token, ParseError> for CaseLabel {
     {
         parse_choices!(
             ts,
-            Err(ParseError::NoMatches),
+            Err(ParseError::NoMatches {
+                span: Span::empty()
+            }),
             |iter| {
                 let mut _span = Span::empty();
                 parse_token!(iter, _span, KeywordCase)?;

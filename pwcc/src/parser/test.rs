@@ -861,3 +861,46 @@ fn type_and_storage_duplicate_storage() {
         },
     );
 }
+
+#[test]
+fn long_and_storage() {
+    for decl in ["static int long a;", "int static long a;", "long static a;"] {
+        assert_forwards(
+            &lex(decl),
+            &VarDecl {
+                ty: TypeAndStorage {
+                    ty: TypeSpecifier::Long(span),
+                    storage: Some(StorageClass::Static(span)),
+                    span,
+                },
+                name: ("a".to_string(), span),
+                init: Initializer::Declared(span),
+                span,
+            },
+        );
+    }
+}
+
+#[test]
+fn long_function_decl_args() {
+    assert_forwards(
+        &lex("long a, int long b, long int c"),
+        &FunctionDeclArgs::DeclArgs(CommaDelimited(vec![
+            DeclArg {
+                ty: TypeSpecifier::Long(span),
+                name: ("a".to_string(), span),
+                span,
+            },
+            DeclArg {
+                ty: TypeSpecifier::Long(span),
+                name: ("b".to_string(), span),
+                span,
+            },
+            DeclArg {
+                ty: TypeSpecifier::Long(span),
+                name: ("c".to_string(), span),
+                span,
+            },
+        ])),
+    );
+}

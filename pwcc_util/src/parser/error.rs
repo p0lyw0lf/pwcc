@@ -26,7 +26,7 @@ pub enum ParseError<Token: Debug + Display> {
     ExtraToken { actual: Token, span: Span },
 
     #[error("No matches found")]
-    NoMatches,
+    NoMatches { span: Span },
 
     #[error("While parsing node {node_name}")]
     Context {
@@ -102,7 +102,13 @@ impl<Token: Debug + Display> Diagnostic for ParseError<Token> {
             UnexpectedToken { span, .. } => Some(here(span)),
             MissingToken { .. } => None,
             ExtraToken { span, .. } => Some(here(span)),
-            NoMatches => None,
+            NoMatches { span } => {
+                if *span == Span::empty() {
+                    None
+                } else {
+                    Some(here(span))
+                }
+            }
             Context { err, .. } => err.labels(),
         }
     }

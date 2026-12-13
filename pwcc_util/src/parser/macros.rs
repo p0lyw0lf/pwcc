@@ -300,7 +300,7 @@ macro_rules! parse_plus {
                 {
                     $crate::parse_choices!(
                         ts,
-                        Err($crate::parser::error::ParseError::NoMatches),
+                        Err($crate::parser::error::ParseError::NoMatches { span: $crate::Span::empty() }),
                         $(|iter| {
                             $(
                                 let mut span = $crate::Span::empty();

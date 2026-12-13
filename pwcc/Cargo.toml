@@ -8,5 +8,5 @@ functional = { path = "../functional" }
 functional_macros = { path = "../functional_macros" }
 pwcc_util = { path = "../pwcc_util" }
 miette = "7.5"
-regex = "1.11.*"
+regex = "1.13.*"
 thiserror = "2.0"

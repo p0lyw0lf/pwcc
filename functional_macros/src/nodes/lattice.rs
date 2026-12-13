@@ -95,6 +95,7 @@ pub fn collapse_ty_edge<'ast>(
                     // Best-effort; not 100% sure this will work all the time, may run into E0223:
                     // ambiguous associated type errors.
                     *ty = Type::Path(syn::TypePath {
+                        attrs: Vec::new(),
                         qself: Some(syn::QSelf {
                             lt_token: <Token![<]>::default(),
                             ty: Box::new((*substitution).clone()),

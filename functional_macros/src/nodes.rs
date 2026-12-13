@@ -597,8 +597,12 @@ mod test {
             let ident = syn::Ident::new("T", Span::call_site());
             let path_segment: syn::PathSegment = ident.clone().into();
             let path: syn::Path = path_segment.into();
-            let type_path = syn::TypePath { qself: None, path };
-            let ty: syn::Type = type_path.into();
+            let type_path = syn::TypePath {
+                attrs: Vec::new(),
+                qself: None,
+                path,
+            };
+            let ty = syn::Type::Path(type_path);
             let arg = GenericArgument::Type(ty);
             Self {
                 label_arena: labels

@@ -7,5 +7,5 @@ edition = "2024"
 functional = { path = "../functional" }
 pwcc_util_macros = { path = "../pwcc_util_macros" }
 miette = "7.5"
-regex = "1.11.*"
+regex = "1.13.*"
 thiserror = "2.0"

@@ -53,7 +53,13 @@ fn assert_to_from(
 
 #[test]
 fn constant() {
-    assert_convertible("2", Exp::Constant { constant: 2, span });
+    assert_convertible(
+        "2",
+        Exp::Constant {
+            constant: Constant::Int(2, span),
+            span,
+        },
+    );
 }
 
 #[test]
@@ -62,7 +68,10 @@ fn statement() {
         "return 2;",
         Statement::ReturnStmt(
             ReturnStmt {
-                exp: Exp::Constant { constant: 2, span },
+                exp: Exp::Constant {
+                    constant: Constant::Int(2, span),
+                    span,
+                },
                 span,
             }
             .boxed(),
@@ -93,6 +102,7 @@ int main(void) {
 }",
         FunctionDecl {
             ty: TypeAndStorage {
+                ty: TypeSpecifier::Int(span),
                 storage: None,
                 span,
             },
@@ -103,11 +113,18 @@ int main(void) {
                     BlockItem::Declaration(
                         Declaration::Var(VarDecl {
                             ty: TypeAndStorage {
+                                ty: TypeSpecifier::Int(span),
                                 storage: None,
                                 span,
                             },
                             name: ("x".to_string(), span),
-                            init: Initializer::Defined(Exp::Constant { constant: 1, span }, span),
+                            init: Initializer::Defined(
+                                Exp::Constant {
+                                    constant: Constant::Int(1, span),
+                                    span,
+                                },
+                                span,
+                            ),
                             span,
                         })
                         .boxed(),
@@ -115,7 +132,10 @@ int main(void) {
                     BlockItem::Statement(
                         Statement::ReturnStmt(
                             ReturnStmt {
-                                exp: Exp::Constant { constant: 2, span },
+                                exp: Exp::Constant {
+                                    constant: Constant::Int(2, span),
+                                    span,
+                                },
                                 span,
                             }
                             .boxed(),
@@ -140,7 +160,11 @@ fn unary() {
                 op: UnaryOp::Prefix(PrefixOp::Minus(span)),
                 exp: Exp::Unary {
                     op: UnaryOp::Prefix(PrefixOp::BitNot(span)),
-                    exp: Exp::Constant { constant: 3, span }.boxed(),
+                    exp: Exp::Constant {
+                        constant: Constant::Int(3, span),
+                        span,
+                    }
+                    .boxed(),
                     span,
                 }
                 .boxed(),
@@ -159,14 +183,26 @@ fn binary() {
         "((1)+(2))*(3)",
         Exp::Binary {
             lhs: Exp::Binary {
-                lhs: Exp::Constant { constant: 1, span }.boxed(),
+                lhs: Exp::Constant {
+                    constant: Constant::Int(1, span),
+                    span,
+                }
+                .boxed(),
                 op: BinaryOp::Plus(span),
-                rhs: Exp::Constant { constant: 2, span }.boxed(),
+                rhs: Exp::Constant {
+                    constant: Constant::Int(2, span),
+                    span,
+                }
+                .boxed(),
                 span,
             }
             .boxed(),
             op: BinaryOp::Times(span),
-            rhs: Exp::Constant { constant: 3, span }.boxed(),
+            rhs: Exp::Constant {
+                constant: Constant::Int(3, span),
+                span,
+            }
+            .boxed(),
             span,
         },
     );
@@ -179,20 +215,40 @@ fn binary_precedence() {
         &tokens,
         &Exp::Binary {
             lhs: Exp::Binary {
-                lhs: Exp::Constant { constant: 1, span }.boxed(),
+                lhs: Exp::Constant {
+                    constant: Constant::Int(1, span),
+                    span,
+                }
+                .boxed(),
                 op: BinaryOp::Times(span),
-                rhs: Exp::Constant { constant: 2, span }.boxed(),
+                rhs: Exp::Constant {
+                    constant: Constant::Int(2, span),
+                    span,
+                }
+                .boxed(),
                 span,
             }
             .boxed(),
             op: BinaryOp::Minus(span),
             rhs: Exp::Binary {
-                lhs: Exp::Constant { constant: 3, span }.boxed(),
+                lhs: Exp::Constant {
+                    constant: Constant::Int(3, span),
+                    span,
+                }
+                .boxed(),
                 op: BinaryOp::Times(span),
                 rhs: Exp::Binary {
-                    lhs: Exp::Constant { constant: 4, span }.boxed(),
+                    lhs: Exp::Constant {
+                        constant: Constant::Int(4, span),
+                        span,
+                    }
+                    .boxed(),
                     op: BinaryOp::Plus(span),
-                    rhs: Exp::Constant { constant: 5, span }.boxed(),
+                    rhs: Exp::Constant {
+                        constant: Constant::Int(5, span),
+                        span,
+                    }
+                    .boxed(),
                     span,
                 }
                 .boxed(),
@@ -210,14 +266,26 @@ fn binary_associativity() {
         "3/2/1",
         Exp::Binary {
             lhs: Exp::Binary {
-                lhs: Exp::Constant { constant: 3, span }.boxed(),
+                lhs: Exp::Constant {
+                    constant: Constant::Int(3, span),
+                    span,
+                }
+                .boxed(),
                 op: BinaryOp::Divide(span),
-                rhs: Exp::Constant { constant: 2, span }.boxed(),
+                rhs: Exp::Constant {
+                    constant: Constant::Int(2, span),
+                    span,
+                }
+                .boxed(),
                 span,
             }
             .boxed(),
             op: BinaryOp::Divide(span),
-            rhs: Exp::Constant { constant: 1, span }.boxed(),
+            rhs: Exp::Constant {
+                constant: Constant::Int(1, span),
+                span,
+            }
+            .boxed(),
             span,
         },
         "((3)/(2))/(1)",
@@ -261,6 +329,7 @@ fn decl_no_init() {
         "int x;",
         Declaration::Var(VarDecl {
             ty: TypeAndStorage {
+                ty: TypeSpecifier::Int(span),
                 storage: None,
                 span,
             },
@@ -277,11 +346,18 @@ fn decl_init() {
         "int x = 5;",
         Declaration::Var(VarDecl {
             ty: TypeAndStorage {
+                ty: TypeSpecifier::Int(span),
                 storage: None,
                 span,
             },
             name: ("x".to_string(), span),
-            init: Initializer::Defined(Exp::Constant { constant: 5, span }, span),
+            init: Initializer::Defined(
+                Exp::Constant {
+                    constant: Constant::Int(5, span),
+                    span,
+                },
+                span,
+            ),
             span,
         }),
     );
@@ -300,7 +376,11 @@ fn assign_statement() {
                     }
                     .boxed(),
                     op: AssignmentOp::Equal(span),
-                    rhs: Exp::Constant { constant: 69, span }.boxed(),
+                    rhs: Exp::Constant {
+                        constant: Constant::Int(69, span),
+                        span,
+                    }
+                    .boxed(),
                     span,
                 },
                 span,
@@ -317,11 +397,18 @@ fn block_item() {
         BlockItem::Declaration(
             Declaration::Var(VarDecl {
                 ty: TypeAndStorage {
+                    ty: TypeSpecifier::Int(span),
                     storage: None,
                     span,
                 },
                 name: ("x".to_string(), span),
-                init: Initializer::Defined(Exp::Constant { constant: 5, span }, span),
+                init: Initializer::Defined(
+                    Exp::Constant {
+                        constant: Constant::Int(5, span),
+                        span,
+                    },
+                    span,
+                ),
                 span,
             })
             .boxed(),
@@ -340,7 +427,11 @@ fn block_item() {
                         }
                         .boxed(),
                         op: AssignmentOp::Equal(span),
-                        rhs: Exp::Constant { constant: 69, span }.boxed(),
+                        rhs: Exp::Constant {
+                            constant: Constant::Int(69, span),
+                            span,
+                        }
+                        .boxed(),
                         span,
                     },
                     span,
@@ -448,7 +539,11 @@ fn if_statement() {
                             }
                             .boxed(),
                             op: BinaryOp::GreaterThan(span),
-                            rhs: Exp::Constant { constant: 10, span }.boxed(),
+                            rhs: Exp::Constant {
+                                constant: Constant::Int(10, span),
+                                span,
+                            }
+                            .boxed(),
                             span,
                         },
                         body_true: Statement::ReturnStmt(
@@ -464,7 +559,11 @@ fn if_statement() {
                         body_false: Some(Statement::ReturnStmt(
                             ReturnStmt {
                                 exp: Exp::Binary {
-                                    lhs: Exp::Constant { constant: 10, span }.boxed(),
+                                    lhs: Exp::Constant {
+                                        constant: Constant::Int(10, span),
+                                        span,
+                                    }
+                                    .boxed(),
                                     op: BinaryOp::Minus(span),
                                     rhs: Exp::Var {
                                         ident: "a".to_string(),
@@ -496,6 +595,7 @@ fn if_statement_naked() {
         &tokens,
         &FunctionDecl {
             ty: TypeAndStorage {
+                ty: TypeSpecifier::Int(span),
                 storage: None,
                 span,
             },
@@ -505,7 +605,10 @@ fn if_statement_naked() {
                 items: vec![BlockItem::Statement(
                     Statement::IfStmt(
                         IfStmt {
-                            guard: Exp::Constant { constant: 0, span },
+                            guard: Exp::Constant {
+                                constant: Constant::Int(0, span),
+                                span,
+                            },
                             body_true: Statement::ReturnStmt(
                                 ReturnStmt {
                                     exp: Exp::Var {
@@ -536,11 +639,13 @@ fn function_decl_args() {
         "int incr(int x);",
         FunctionDecl {
             ty: TypeAndStorage {
+                ty: TypeSpecifier::Int(span),
                 storage: None,
                 span,
             },
             name: ("incr".to_string(), span),
             args: FunctionDeclArgs::DeclArgs(CommaDelimited(vec![DeclArg {
+                ty: TypeSpecifier::Int(span),
                 name: ("x".to_string(), span),
                 span,
             }])),
@@ -553,16 +658,19 @@ fn function_decl_args() {
         "int cmp(int a,int b);",
         FunctionDecl {
             ty: TypeAndStorage {
+                ty: TypeSpecifier::Int(span),
                 storage: None,
                 span,
             },
             name: ("cmp".to_string(), span),
             args: FunctionDeclArgs::DeclArgs(CommaDelimited(vec![
                 DeclArg {
+                    ty: TypeSpecifier::Int(span),
                     name: ("a".to_string(), span),
                     span,
                 },
                 DeclArg {
+                    ty: TypeSpecifier::Int(span),
                     name: ("b".to_string(), span),
                     span,
                 },
@@ -579,7 +687,10 @@ fn function_call_args() {
         "incr(5)",
         Exp::FunctionCall {
             ident: ("incr".to_string(), span),
-            args: CommaDelimited(vec![Exp::Constant { constant: 5, span }]),
+            args: CommaDelimited(vec![Exp::Constant {
+                constant: Constant::Int(5, span),
+                span,
+            }]),
             span,
         },
     );
@@ -589,8 +700,14 @@ fn function_call_args() {
         Exp::FunctionCall {
             ident: ("cmp".to_string(), span),
             args: CommaDelimited(vec![
-                Exp::Constant { constant: 4, span },
-                Exp::Constant { constant: 10, span },
+                Exp::Constant {
+                    constant: Constant::Int(4, span),
+                    span,
+                },
+                Exp::Constant {
+                    constant: Constant::Int(10, span),
+                    span,
+                },
             ]),
             span,
         },
@@ -611,7 +728,11 @@ fn binary_assignment_op() {
                     .boxed(),
                     op: AssignmentOp::BitAndEqual(span),
                     rhs: Exp::Binary {
-                        lhs: Exp::Constant { constant: 0, span }.boxed(),
+                        lhs: Exp::Constant {
+                            constant: Constant::Int(0, span),
+                            span,
+                        }
+                        .boxed(),
                         op: BinaryOp::LogicOr(span),
                         rhs: Exp::Var {
                             ident: "b".to_string(),
@@ -670,6 +791,7 @@ fn empty_args_decl() {
         "int f();",
         FunctionDecl {
             ty: TypeAndStorage {
+                ty: TypeSpecifier::Int(span),
                 storage: None,
                 span,
             },
@@ -686,6 +808,7 @@ fn type_and_storage_good() {
     assert_convertible(
         "int",
         TypeAndStorage {
+            ty: TypeSpecifier::Int(span),
             storage: None,
             span,
         },
@@ -693,6 +816,7 @@ fn type_and_storage_good() {
     assert_convertible(
         "static int",
         TypeAndStorage {
+            ty: TypeSpecifier::Int(span),
             storage: Some(StorageClass::Static(span)),
             span,
         },
@@ -705,6 +829,7 @@ fn type_and_storage_empty() {
     assert_forwards(
         &lex(""),
         &TypeAndStorage {
+            ty: TypeSpecifier::Int(span),
             storage: None,
             span,
         },
@@ -717,6 +842,7 @@ fn type_and_storage_duplicate_type() {
     assert_forwards(
         &lex("int int"),
         &TypeAndStorage {
+            ty: TypeSpecifier::Int(span),
             storage: None,
             span,
         },
@@ -729,6 +855,7 @@ fn type_and_storage_duplicate_storage() {
     assert_forwards(
         &lex("extern int extern"),
         &TypeAndStorage {
+            ty: TypeSpecifier::Int(span),
             storage: Some(StorageClass::Extern(span)),
             span,
         },

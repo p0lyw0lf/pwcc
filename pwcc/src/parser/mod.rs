@@ -82,7 +82,15 @@ mod ast {
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
+    pub enum TypeSpecifier {
+        Int(Span),
+        Long(Span),
+    }
+
+    #[derive(Debug, Spanned)]
+    #[cfg_attr(test, derive(PartialEq))]
     pub struct DeclArg {
+        pub ty: TypeSpecifier,
         pub name: (String, Span),
         pub span: Span,
     }
@@ -104,8 +112,7 @@ mod ast {
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
     pub enum Specifier {
-        /// Just "int" for now.
-        Type(Span),
+        Type(TypeSpecifier),
         Storage(StorageClass),
     }
 
@@ -113,6 +120,7 @@ mod ast {
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
     pub struct TypeAndStorage {
+        pub ty: TypeSpecifier,
         pub storage: Option<StorageClass>,
         pub span: Span,
     }
@@ -354,7 +362,12 @@ mod ast {
     #[include()]
     pub enum Exp {
         Constant {
-            constant: isize,
+            constant: Constant,
+            span: Span,
+        },
+        Cast {
+            ty: TypeSpecifier,
+            exp: Box<Exp>,
             span: Span,
         },
         Var {
@@ -391,6 +404,13 @@ mod ast {
             args: CommaDelimited<Exp>,
             span: Span,
         },
+    }
+
+    #[derive(Debug, Spanned)]
+    #[cfg_attr(test, derive(PartialEq))]
+    pub enum Constant {
+        Int(isize, Span),
+        Long(isize, Span),
     }
 
     // Similarly for LoopLabel; we don't want to be able to parse them, but we do want to be able
@@ -514,17 +534,48 @@ impl FunctionDeclArgs {
     }
 }
 
-parse_times!(DeclArg: *KeywordInt *{name: Ident(_ = String)});
+parse_times!(DeclArg: *<ty: TypeSpecifier> *{name: Ident(_ = String)});
 parse_plus!(FunctionBody:
     +Semicolon: Declared,
     +<Block>: Defined,
 );
+
+parse_plus!(TypeSpecifier:
+    +KeywordInt: Int,
+    +KeywordLong: Long,
+);
+
+impl TypeSpecifier {
+    fn of_raw(raw_tys: Vec<TypeSpecifier>, span: Span) -> Result<Self, ParseError> {
+        use TypeSpecifier::*;
+        match &raw_tys[..] {
+            [Int(_)] => Ok(Int(span)),
+            [Long(_)] | [Long(_), Int(_)] | [Int(_), Long(_)] => Ok(Long(span)),
+            [] => Err(ParseError::MissingToken {
+                expected: Token::KeywordInt,
+            }),
+            _ => Err(ParseError::NoMatches),
+        }
+    }
+}
+
 parse_plus!(StorageClass:
     +KeywordStatic: Static,
     +KeywordExtern: Extern,
 );
+
+impl StorageClass {
+    fn of_raw(raw_storage: Vec<StorageClass>) -> Result<Option<Self>, ParseError> {
+        if raw_storage.len() > 1 {
+            Err(ParseError::NoMatches)
+        } else {
+            Ok(raw_storage.into_iter().next())
+        }
+    }
+}
+
 parse_plus!(Specifier:
-    +KeywordInt: Type,
+    +<TypeSpecifier>: Type,
     +<StorageClass>: Storage,
 );
 
@@ -538,50 +589,29 @@ impl FromTokens<Token, ParseError> for TypeAndStorage {
         let mut iter = ts.clone();
         let mut span = Span::empty();
 
-        let specifiers = Vec::<Specifier>::from_tokens(&mut iter)?;
+        parse_multiple!(&mut iter, span, { *<specifiers: Vec<Specifier>> });
 
-        let mut storage: Option<StorageClass> = None;
-        let mut ty: Option<()> = None;
+        let mut raw_tys = Vec::<TypeSpecifier>::new();
+        let mut raw_storage = Vec::<StorageClass>::new();
+
+        let mut ty_span = Span::empty();
         for specifier in specifiers.into_iter() {
-            span.sconcat(specifier.span());
-
             match specifier {
-                Specifier::Type(span) => match ty {
-                    // If we've already seen the type, throw an error upon seeing the second one.
-                    Some(()) => {
-                        return Err(ParseError::ExtraToken {
-                            actual: Token::KeywordInt,
-                            span,
-                        });
-                    }
-                    None => {
-                        ty = Some(());
-                    }
-                },
-                Specifier::Storage(new_storage) => match storage {
-                    Some(_current_storage) => {
-                        return Err(ParseError::ExtraToken {
-                            span: new_storage.span(),
-                            actual: new_storage.to_tokens().next().unwrap(),
-                        });
-                    }
-                    None => {
-                        storage = Some(new_storage);
-                    }
-                },
+                Specifier::Type(type_specifier) => {
+                    ty_span.sconcat(type_specifier.span());
+                    raw_tys.push(type_specifier);
+                }
+                Specifier::Storage(storage) => {
+                    raw_storage.push(storage);
+                }
             }
         }
 
-        if ty.is_none() {
-            // TODO: with both these and the previous errors, we probably want distinct error
-            // cases, not having to piggyback off existing ones.
-            return Err(ParseError::MissingToken {
-                expected: Token::KeywordInt,
-            });
-        }
+        let ty = TypeSpecifier::of_raw(raw_tys, ty_span)?;
+        let storage = StorageClass::of_raw(raw_storage)?;
 
         *ts = iter;
-        Ok(TypeAndStorage { storage, span })
+        Ok(TypeAndStorage { ty, storage, span })
     }
 }
 
@@ -721,6 +751,19 @@ parse_times!(RawLabel: *{label: Ident(_ = String)});
 parse_times!(GotoStmt: *KeywordGoto *{label: Ident(_ = String)} *Semicolon);
 
 parse_times!(NullStmt: *Semicolon);
+
+parse_plus!(Constant:
+    +{ConstantInt(_ = isize)}: Int,
+    +{ConstantLong(_ = isize)}: Long,
+);
+impl Constant {
+    pub fn to_isize(&self) -> isize {
+        match self {
+            Constant::Int(i, _span) => *i,
+            Constant::Long(l, _span) => *l,
+        }
+    }
+}
 
 parse_plus!(PrefixOp:
     +Minus: Minus,
@@ -885,7 +928,19 @@ impl FromTokens<Token, ParseError> for Exp {
                 Err(ParseError::NoMatches),
                 |iter| {
                     let mut span = Span::empty();
-                    let (constant, _) = parse_token!(iter, span, ConstantInt(_): isize)?;
+                    parse_multiple!(&mut iter, span, { *<constant: Constant> });
+
+                    let constant = match constant {
+                        Constant::Int(i, span) => {
+                            if i < 2 << 32 {
+                                Constant::Int(i, span)
+                            } else {
+                                Constant::Long(i, span)
+                            }
+                        }
+                        Constant::Long(l, span) => Constant::Long(l, span),
+                    };
+
                     Ok(Exp::Constant { constant, span })
                 },
                 |iter| {
@@ -956,6 +1011,18 @@ impl FromTokens<Token, ParseError> for Exp {
                     span.sconcat(exp.span());
                     Ok(Exp::Unary {
                         op: UnaryOp::Prefix(prefix),
+                        exp: Box::new(exp),
+                        span,
+                    })
+                },
+                |iter| {
+                    let mut span = Span::empty();
+                    parse_multiple!(&mut iter, span, { *OpenParen *<raw_tys: Vec<TypeSpecifier>> *CloseParen });
+                    let ty = TypeSpecifier::of_raw(raw_tys, span)?;
+                    let exp = parse_unary(&mut iter)?;
+                    span.sconcat(exp.span());
+                    Ok(Exp::Cast {
+                        ty,
                         exp: Box::new(exp),
                         span,
                     })
@@ -1042,10 +1109,22 @@ impl ToTokens<Token> for Exp {
         use Exp::*;
         use Token::*;
         let out: Box<dyn Iterator<Item = Token>> = match self {
-            Exp::Constant {
+            Constant {
                 constant,
                 span: _span,
-            } => Box::new(once(Token::ConstantInt(constant))),
+            } => Box::new(constant.to_tokens()),
+            Cast {
+                ty,
+                exp,
+                span: _span,
+            } => Box::new(
+                once(OpenParen)
+                    .chain(ty.to_tokens())
+                    .chain(once(CloseParen))
+                    .chain(once(OpenParen))
+                    .chain(exp.to_tokens())
+                    .chain(once(CloseParen)),
+            ),
             Var { ident, span: _span } => Box::new(once(Ident(ident))),
             Unary {
                 op,

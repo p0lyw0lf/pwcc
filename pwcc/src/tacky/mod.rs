@@ -623,7 +623,12 @@ impl Chompable for parser::Exp {
             parser::Exp::Constant {
                 constant,
                 span: _span,
-            } => Val::Constant(constant),
+            } => Val::Constant(constant.to_isize()),
+            parser::Exp::Cast {
+                ty: _ty,
+                exp: _exp,
+                span: _span,
+            } => todo!(),
             parser::Exp::Unary {
                 op:
                     parser::UnaryOp::Prefix(

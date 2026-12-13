@@ -162,9 +162,10 @@ macro_rules! tokens {
 /// This primarily useful for parsing typed int constants:
 ///
 /// ```
+/// use pwcc_util::StripSuffix;
 /// pwcc_util::tokens! {
 /// Tokenizer for Token with TokenError :
-///     r"[0-9]+L": Literal(pwcc_util::StripSuffix<usize, 1>),
+///     r"[0-9]+L": Literal(StripSuffix<usize, 1>),
 /// }
 ///
 /// let t = Tokenizer::new();
@@ -173,18 +174,38 @@ macro_rules! tokens {
 /// let mut i = 0usize;
 ///
 /// let (t0, len) = t.consume_token(&s[i..], i).unwrap();
-/// assert_eq!(t0, Token::Literal(6));
+/// assert_eq!(t0, Token::Literal(StripSuffix(6)));
 /// i += len;
 ///
 /// let (t2, len) = t.consume_token(&s[i..], i).unwrap();
-/// assert_eq!(t2, Token::Literal(7));
+/// assert_eq!(t2, Token::Literal(StripSuffix(7)));
 /// i += len;
 ///
 /// let err = t.consume_token(&s[i..], i).unwrap_err();
 /// assert!(matches!(err, TokenError::InvalidToken { .. }));
 /// ```
-#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StripSuffix<T, const N: usize>(pub T);
+
+// hack to get coherence to work. lmaooo
+macro_rules! from_strip_suffix {
+    ([$($ty:ty,)*]) => {
+        $(from_strip_suffix!($ty);)*
+    };
+    ($ty:ty) => {
+        impl<const N: usize> From<StripSuffix<$ty, N>> for $ty {
+            fn from(value: StripSuffix<$ty, N>) -> Self {
+                value.0
+            }
+        }
+        impl<const N: usize> From<$ty> for StripSuffix<$ty, N> {
+            fn from(value: $ty) -> Self {
+                Self(value)
+            }
+        }
+    };
+}
+from_strip_suffix!([isize,]);
 
 impl<T, const N: usize> FromStr for StripSuffix<T, N>
 where

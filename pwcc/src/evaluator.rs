@@ -4,6 +4,7 @@ use thiserror::Error;
 use pwcc_util::span::Span;
 
 use crate::parser::BinaryOp;
+use crate::parser::Constant;
 use crate::parser::Exp;
 use crate::parser::PostfixOp;
 use crate::parser::PrefixOp;
@@ -28,7 +29,18 @@ pub fn evaluate(exp: &Exp) -> Result<isize, Error> {
         Exp::Constant {
             constant,
             span: _span,
-        } => Ok(*constant),
+        } => match constant {
+            Constant::Int(i, _span) => Ok(*i),
+            Constant::Long(l, _span) => Ok(*l),
+        },
+        Exp::Cast {
+            ty: _ty,
+            exp: _exp,
+            span,
+        } => {
+            // TODO: implement this
+            Err(Error::InvalidOperator(*span))
+        }
         Exp::Var {
             ident: _ident,
             span,

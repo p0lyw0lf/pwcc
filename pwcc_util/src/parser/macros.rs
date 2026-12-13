@@ -149,13 +149,34 @@ macro_rules! parse_choices {
 /// ```
 #[macro_export]
 macro_rules! parse_times {
-    ($node:ident : $(
+    ($node:ty : $(
         *
         $($m_token:ident)?
         $(<$m_sname:ident : $m_subnode:ty>)?
         $({$m_cname:ident : $m_ctoken:ident ($m_pat:pat = $m_ty:ty) })?
         $(,)?
     )* ) => {
+        impl $node {
+            fn __pwcc_from_tokens<'a>(ts: &mut impl $crate::parser::CloneableIterator<Item = (&'a Token, $crate::span::Span)>) -> Result<$node, $crate::parser::error::ParseError<Token>>
+            where
+                Token: 'a,
+            {
+                let mut span = Span::empty();
+                $crate::parse_multiple!(ts, span, { $(
+                    *
+                    $($m_token)?
+                    $(<$m_sname: $m_subnode>)?
+                    $({$m_cname: $m_ctoken ($m_pat = $m_ty) })?
+                )* });
+                Ok(Self {$(
+                    $($m_sname,)?
+                    $($m_cname,)?
+                )*
+                    span,
+                })
+            }
+        }
+
         impl $crate::parser::FromTokens<Token, $crate::parser::error::ParseError<Token>> for $node {
             fn from_tokens<'a>(
                 ts: &mut impl $crate::parser::CloneableIterator<Item = (&'a Token, $crate::span::Span)>,
@@ -163,26 +184,7 @@ macro_rules! parse_times {
             where
                 Token: 'a,
             {
-                fn run<'a>(ts: &mut impl $crate::parser::CloneableIterator<Item = (&'a Token, $crate::span::Span)>) -> Result<$node, $crate::parser::error::ParseError<Token>>
-                where
-                    Token: 'a,
-                {
-                    let mut span = Span::empty();
-                    $crate::parse_multiple!(ts, span, { $(
-                        *
-                        $($m_token)?
-                        $(<$m_sname: $m_subnode>)?
-                        $({$m_cname: $m_ctoken ($m_pat = $m_ty) })?
-                    )* });
-                    Ok($node {$(
-                        $($m_sname,)?
-                        $($m_cname,)?
-                    )*
-                        span,
-                    })
-                }
-
-                run(ts).map_err(|e| $crate::parser::error::ParseError::Context {
+                Self::__pwcc_from_tokens(ts).map_err(|e| $crate::parser::error::ParseError::Context {
                     node_name: stringify!($node).to_string(),
                     err: Box::new(e),
                 })
@@ -191,7 +193,7 @@ macro_rules! parse_times {
 
         impl $crate::parser::ToTokens<Token> for $node {
             fn to_tokens(self) -> impl Iterator<Item = Token> {
-                let $node {$(
+                let Self {$(
                     $($m_sname,)?
                     $($m_cname,)?
                 )*
@@ -280,13 +282,42 @@ macro_rules! parse_times {
 /// ```
 #[macro_export]
 macro_rules! parse_plus {
-    ($node:ident : $(
+    ($node:ty : $(
         +
         $($a_token:ident)?
         $(<$a_subnode:ty>)?
         $({$a_ctoken:ident ($a_pat:pat = $a_ty:ty) })?
         : $case:ident $(,)?
     )* ) => {
+        impl $node {
+            fn __pwcc_from_tokens<'a>(ts: &mut impl $crate::parser::CloneableIterator<Item = (&'a Token, $crate::span::Span)>) -> Result<$node, $crate::parser::error::ParseError<Token>>
+            where
+                Token: 'a,
+            {
+                $crate::parse_choices!(
+                    ts,
+                    Err($crate::parser::error::ParseError::NoMatches { span: $crate::Span::empty() }),
+                    $(|iter| {
+                        $(
+                            let mut span = $crate::Span::empty();
+                            $crate::parse_token!(iter, span, $a_token)?;
+                            let out = Self::$case(span);
+                        )?
+                        $(
+                            let inner: $a_subnode = $crate::parser::FromTokens::from_tokens(&mut iter)?;
+                            let out = Self::$case(inner);
+                        )?
+                        $(
+                            let mut span = $crate::Span::empty();
+                            let (ty, _) = $crate::parse_token!(iter, span, $a_ctoken($a_pat): $a_ty)?;
+                            let out = Self::$case(ty, span);
+                        )?
+                        Ok(out)
+                    },)*
+                )
+            }
+        }
+
         impl $crate::parser::FromTokens<Token, $crate::parser::error::ParseError<Token>> for $node {
             fn from_tokens<'a>(
                 ts: &mut impl $crate::parser::CloneableIterator<Item = (&'a Token, $crate::span::Span)>,
@@ -294,34 +325,8 @@ macro_rules! parse_plus {
             where
                 Token: 'a,
             {
-                fn run<'a>(ts: &mut impl $crate::parser::CloneableIterator<Item = (&'a Token, $crate::span::Span)>) -> Result<$node, $crate::parser::error::ParseError<Token>>
-                where
-                    Token: 'a,
-                {
-                    $crate::parse_choices!(
-                        ts,
-                        Err($crate::parser::error::ParseError::NoMatches { span: $crate::Span::empty() }),
-                        $(|iter| {
-                            $(
-                                let mut span = $crate::Span::empty();
-                                $crate::parse_token!(iter, span, $a_token)?;
-                                let out = $node::$case(span);
-                            )?
-                            $(
-                                let inner: $a_subnode = $crate::parser::FromTokens::from_tokens(&mut iter)?;
-                                let out = $node::$case(inner);
-                            )?
-                            $(
-                                let mut span = $crate::Span::empty();
-                                let (ty, _) = $crate::parse_token!(iter, span, $a_ctoken($a_pat): $a_ty)?;
-                                let out = $node::$case(ty, span);
-                            )?
-                            Ok(out)
-                        },)*
-                    )
-                }
 
-                run(ts).map_err(|e| $crate::parser::error::ParseError::Context {
+                Self::__pwcc_from_tokens(ts).map_err(|e| $crate::parser::error::ParseError::Context {
                     node_name: stringify!($node).to_string(),
                     err: Box::new(e),
                 })
@@ -331,9 +336,9 @@ macro_rules! parse_plus {
         impl $crate::parser::ToTokens<Token> for $node {
             fn to_tokens(self) -> impl Iterator<Item = Token> {
                 let out: Box<dyn Iterator<Item = Token>> = match self {$(
-                    $($node::$case(_) => Box::new(::core::iter::once(Token::$a_token)),)?
-                    $($node::$case(s) => Box::new(<$a_subnode as $crate::parser::ToTokens<Token>>::to_tokens(s)),)?
-                    $($node::$case(c, _) => Box::new(::core::iter::once(Token::$a_ctoken(c.into()))),)?
+                    $(Self::$case(_) => Box::new(::core::iter::once(Token::$a_token)),)?
+                    $(Self::$case(s) => Box::new(<$a_subnode as $crate::parser::ToTokens<Token>>::to_tokens(s)),)?
+                    $(Self::$case(c, _) => Box::new(::core::iter::once(Token::$a_ctoken(c.into()))),)?
                 )*};
                 out
             }

@@ -2,6 +2,7 @@ use core::convert::From;
 use std::collections::HashMap;
 
 use crate::parser;
+use crate::parser::Typed;
 use crate::semantic::type_check;
 
 mod display;
@@ -15,7 +16,7 @@ pub struct Program {
 }
 
 impl Program {
-    pub fn new(symbol_table: &type_check::SymbolTable, program: parser::Program) -> Self {
+    pub fn new(symbol_table: &type_check::SymbolTable, program: parser::Program<Typed>) -> Self {
         Self::from(WithSymbolTable {
             symbol_table,
             value: program,
@@ -23,8 +24,8 @@ impl Program {
     }
 }
 
-impl From<WithSymbolTable<'_, parser::Program>> for Program {
-    fn from(v: WithSymbolTable<'_, parser::Program>) -> Self {
+impl From<WithSymbolTable<'_, parser::Program<Typed>>> for Program {
+    fn from(v: WithSymbolTable<'_, parser::Program<Typed>) -> Self {
         let WithSymbolTable {
             symbol_table,
             value: program,

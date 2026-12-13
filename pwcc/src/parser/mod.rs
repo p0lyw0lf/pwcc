@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt::Debug;
 use std::iter::once;
 
 use functional::Semigroup;
@@ -27,49 +28,71 @@ mod test;
 #[cfg(test)]
 mod test_errors;
 
+pub trait TypeState: Debug + Sized {
+    #[cfg(test)]
+    type Type<'a>: Debug + Sized + PartialEq;
+
+    #[cfg(not(test))]
+    type Type<'a>: Debug + Sized;
+}
+
+#[derive(Debug)]
+#[cfg_attr(test, derive(PartialEq))]
+pub struct Untyped;
+impl TypeState for Untyped {
+    type Type<'a> = ();
+}
+
+#[derive(Debug)]
+#[cfg_attr(test, derive(PartialEq))]
+pub struct Typed;
+impl TypeState for Typed {
+    type Type<'a> = TypeSpecifier;
+}
+
 // TODO: I probably should make it so the enums are not so huge sometimes...
-#[functional_macros::ast(typeclasses = [Functor, TryFunctor, VisitMut])]
+// #[functional_macros::ast(typeclasses = [Functor, TryFunctor, VisitMut])]
 mod ast {
     use super::*;
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct Program {
-        pub declarations: Vec<Declaration>,
+    pub struct Program<'a, S: TypeState> {
+        pub declarations: Vec<Declaration<'a, S>>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum Declaration {
-        Var(VarDecl),
-        Function(FunctionDecl),
+    pub enum Declaration<'a, S: TypeState> {
+        Var(VarDecl<'a, S>),
+        Function(FunctionDecl<'a, S>),
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct VarDecl {
+    pub struct VarDecl<'a, S: TypeState> {
         pub ty: TypeAndStorage,
         pub name: (String, Span),
-        pub init: Initializer,
+        pub init: Initializer<'a, S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum Initializer {
+    pub enum Initializer<'a, S: TypeState> {
         Declared(Span),
-        Defined(Exp, Span),
+        Defined(Exp<'a, S>, Span),
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
     #[include()]
-    pub struct FunctionDecl {
+    pub struct FunctionDecl<'a, S: TypeState> {
         pub ty: TypeAndStorage,
         pub name: (String, Span),
         pub args: FunctionDeclArgs,
-        pub body: FunctionBody,
+        pub body: FunctionBody<'a, S>,
         pub span: Span,
     }
 
@@ -97,9 +120,9 @@ mod ast {
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum FunctionBody {
+    pub enum FunctionBody<'a, S: TypeState> {
         Declared(Span),
-        Defined(Block),
+        Defined(Block<'a, S>),
     }
 
     #[derive(Debug, Spanned)]
@@ -121,68 +144,68 @@ mod ast {
     #[include()]
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct Block {
-        pub items: Vec<BlockItem>,
+    pub struct Block<'a, S: TypeState> {
+        pub items: Vec<BlockItem<'a, S>>,
         pub span: Span,
     }
 
     #[include()]
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum BlockItem {
-        Statement(Box<Statement>),
-        Declaration(Box<Declaration>),
+    pub enum BlockItem<'a, S: TypeState> {
+        Statement(Box<Statement<'a, S>>),
+        Declaration(Box<Declaration<'a, S>>),
     }
 
     #[include()]
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum Statement {
-        ReturnStmt(Box<ReturnStmt>),
-        ExpressionStmt(Box<ExpressionStmt>),
-        IfStmt(Box<IfStmt>),
+    pub enum Statement<'a, S: TypeState> {
+        ReturnStmt(Box<ReturnStmt<'a, S>>),
+        ExpressionStmt(Box<ExpressionStmt<'a, S>>),
+        IfStmt(Box<IfStmt<'a, S>>),
         BreakStmt(Box<BreakStmt>),
         ContinueStmt(Box<ContinueStmt>),
-        WhileStmt(Box<WhileStmt>),
-        DoWhileStmt(Box<DoWhileStmt>),
-        ForStmt(Box<ForStmt>),
-        SwitchStmt(Box<SwitchStmt>),
-        Block(Box<Block>),
-        LabelStmt(Box<LabelStmt>),
+        WhileStmt(Box<WhileStmt<'a, S>>),
+        DoWhileStmt(Box<DoWhileStmt<'a, S>>),
+        ForStmt(Box<ForStmt<'a, S>>),
+        SwitchStmt(Box<SwitchStmt<'a, S>>),
+        Block(Box<Block<'a, S>>),
+        LabelStmt(Box<LabelStmt<'a, S>>),
         GotoStmt(Box<GotoStmt>),
         NullStmt(Box<NullStmt>),
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct ReturnStmt {
-        pub exp: Exp,
+    pub struct ReturnStmt<'a, S: TypeState> {
+        pub exp: Exp<'a, S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct ExpressionStmt {
-        pub exp: Exp,
+    pub struct ExpressionStmt<'a, S: TypeState> {
+        pub exp: Exp<'a, S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct IfStmt {
-        pub guard: Exp,
-        pub body_true: Statement,
-        pub body_false: Option<Statement>,
+    pub struct IfStmt<'a, S: TypeState> {
+        pub guard: Exp<'a, S>,
+        pub body_true: Statement<'a, S>,
+        pub body_false: Option<Statement<'a, S>>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct SwitchStmt {
+    pub struct SwitchStmt<'a, S: TypeState> {
         pub ctx: Option<SwitchContext>,
         pub label: Option<LoopLabel>,
-        pub case: Exp,
-        pub body: Statement,
+        pub case: Exp<'a, S>,
+        pub body: Statement<'a, S>,
         pub span: Span,
     }
 
@@ -202,53 +225,53 @@ mod ast {
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct WhileStmt {
+    pub struct WhileStmt<'a, S: TypeState> {
         pub label: Option<LoopLabel>,
-        pub guard: Exp,
-        pub body: Statement,
+        pub guard: Exp<'a, S>,
+        pub body: Statement<'a, S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct DoWhileStmt {
-        pub body: Statement,
+    pub struct DoWhileStmt<'a, S: TypeState> {
+        pub body: Statement<'a, S>,
         pub label: Option<LoopLabel>,
-        pub guard: Exp,
+        pub guard: Exp<'a, S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct ForStmt {
+    pub struct ForStmt<'a, S: TypeState> {
         pub label: Option<LoopLabel>,
-        pub init: ForInit,
-        pub exp1: Option<Exp>,
-        pub exp2: Option<Exp>,
-        pub body: Statement,
+        pub init: ForInit<'a, S>,
+        pub exp1: Option<Exp<'a, S>>,
+        pub exp2: Option<Exp<'a, S>>,
+        pub body: Statement<'a, S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum ForInit {
-        Decl(VarDecl),
-        Exp(Option<Exp>),
+    pub enum ForInit<'a, S: TypeState> {
+        Decl(VarDecl<'a, S>),
+        Exp(Option<Exp<'a, S>>),
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub struct LabelStmt {
-        pub label: Label,
-        pub stmt: Statement,
+    pub struct LabelStmt<'a, S: TypeState> {
+        pub label: Label<'a, S>,
+        pub stmt: Statement<'a, S>,
         pub span: Span,
     }
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum Label {
+    pub enum Label<'a, S: TypeState> {
         Raw(RawLabel),
-        Case(CaseLabel),
+        Case(CaseLabel<'a, S>),
     }
 
     #[derive(Debug, Spanned)]
@@ -348,54 +371,66 @@ mod ast {
         TernaryQuestion(Span),
     }
 
+    #[derive(Debug)]
+    #[cfg_attr(test, derive(PartialEq))]
+    pub struct ExpType<'a, S: TypeState>(pub S::Type<'a>);
+
     /// Exp is special, since its AST doesn't exactly correspond with the grammar, so we define it
     /// separately
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
     #[include()]
-    pub enum Exp {
+    pub enum Exp<'a, S: TypeState> {
         Constant {
             constant: Constant,
             span: Span,
+            ty: ExpType<'a, S>,
         },
         Cast {
-            ty: TypeSpecifier,
-            exp: Box<Exp>,
+            target_ty: TypeSpecifier,
+            exp: Box<Exp<'a, S>>,
             span: Span,
+            ty: ExpType<'a, S>,
         },
         Var {
             // I don't really want to do this, but to get unused variables to work right, I have no
             // other choice unfortunately...
             ident: String,
             span: Span,
+            ty: ExpType<'a, S>,
         },
         Unary {
             op: UnaryOp,
-            exp: Box<Exp>,
+            exp: Box<Exp<'a, S>>,
             span: Span,
+            ty: ExpType<'a, S>,
         },
         Binary {
-            lhs: Box<Exp>,
+            lhs: Box<Exp<'a, S>>,
             op: BinaryOp,
-            rhs: Box<Exp>,
+            rhs: Box<Exp<'a, S>>,
             span: Span,
+            ty: ExpType<'a, S>,
         },
         Ternary {
-            condition: Box<Exp>,
-            true_case: Box<Exp>,
-            false_case: Box<Exp>,
+            condition: Box<Exp<'a, S>>,
+            true_case: Box<Exp<'a, S>>,
+            false_case: Box<Exp<'a, S>>,
             span: Span,
+            ty: ExpType<'a, S>,
         },
         Assignment {
-            lhs: Box<Exp>, // Semantic analysis ensures this is a proper LValue
+            lhs: Box<Exp<'a, S>>, // Semantic analysis ensures this is a proper LValue
             op: AssignmentOp,
-            rhs: Box<Exp>,
+            rhs: Box<Exp<'a, S>>,
             span: Span,
+            ty: ExpType<'a, S>,
         },
         FunctionCall {
             ident: (String, Span),
-            args: CommaDelimited<Exp>,
+            args: CommaDelimited<Exp<'a, S>>,
             span: Span,
+            ty: ExpType<'a, S>,
         },
     }
 
@@ -414,8 +449,8 @@ mod ast {
 
     #[derive(Debug, Spanned)]
     #[cfg_attr(test, derive(PartialEq))]
-    pub enum CaseLabel {
-        Case(Exp),
+    pub enum CaseLabel<'a, S: TypeState> {
+        Case(Exp<'a, S>),
         Default(Span),
         Labeled(String, Span),
     }
@@ -444,14 +479,14 @@ macro_rules! unparseable {
         }
     };
 }
-parse_times!(Program: *<declarations: Vec<Declaration>>);
-parse_plus!(Declaration:
+parse_times!(Program<'static, Untyped>: *<declarations: Vec<Declaration<'static, Untyped>>>);
+parse_plus!(Declaration<'static, Untyped>:
     +<VarDecl>: Var,
     +<FunctionDecl>: Function,
 );
-parse_times!(VarDecl: *<ty: TypeAndStorage> *{name: Ident(_ = String)} *<init: Initializer>);
+parse_times!(VarDecl<'static, Untyped>: *<ty: TypeAndStorage> *{name: Ident(_ = String)} *<init: Initializer<'static, Untyped>>);
 
-impl FromTokens<Token, ParseError> for Initializer {
+impl FromTokens<Token, ParseError> for Initializer<'static, Untyped> {
     fn from_tokens<'a>(
         ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
     ) -> Result<Self, ParseError>
@@ -479,7 +514,7 @@ impl FromTokens<Token, ParseError> for Initializer {
     }
 }
 
-impl ToTokens<Token> for Initializer {
+impl<'a, S: TypeState> ToTokens<Token> for Initializer<'a, S> {
     fn to_tokens(self) -> impl Iterator<Item = Token> {
         use Token::*;
         let out: Box<dyn Iterator<Item = Token>> = match self {
@@ -492,9 +527,9 @@ impl ToTokens<Token> for Initializer {
     }
 }
 
-parse_times!(FunctionDecl:
+parse_times!(FunctionDecl<'static, Untyped>:
     *<ty: TypeAndStorage> *{name: Ident(_ = String)} *OpenParen *<args: FunctionDeclArgs> *CloseParen
-        *<body: FunctionBody>
+        *<body: FunctionBody<'static, Untyped>>
 );
 parse_plus!(FunctionDeclArgs:
     +KeywordVoid: Void,
@@ -532,9 +567,9 @@ impl FunctionDeclArgs {
 }
 
 parse_times!(DeclArg: *<ty: TypeSpecifier> *{name: Ident(_ = String)});
-parse_plus!(FunctionBody:
+parse_plus!(FunctionBody<'static, Untyped>:
     +Semicolon: Declared,
-    +<Block>: Defined,
+    +<Block<'static, Untyped>>: Defined,
 );
 
 #[derive(Spanned)]
@@ -660,12 +695,12 @@ impl ToTokens<Token> for TypeAndStorage {
     }
 }
 
-parse_times!(Block: *OpenBrace *<items: Vec<BlockItem>> *CloseBrace);
-parse_plus!(BlockItem:
-    +<Box<Statement>>: Statement,
+parse_times!(Block<'static, Untyped>: *OpenBrace *<items: Vec<BlockItem<'static, Untyped>>> *CloseBrace);
+parse_plus!(BlockItem<'static, Untyped>:
+    +<Box<Statement<'static, Untyped>>>: Statement,
     +<Box<Declaration>>: Declaration,
 );
-parse_plus!(Statement:
+parse_plus!(Statement<'static, Untyped>:
     +<Box<ReturnStmt>>: ReturnStmt,
     +<Box<ExpressionStmt>>: ExpressionStmt,
     +<Box<IfStmt>>: IfStmt,
@@ -680,10 +715,10 @@ parse_plus!(Statement:
     +<Box<GotoStmt>>: GotoStmt,
     +<Box<NullStmt>>: NullStmt,
 );
-parse_times!(ReturnStmt: *KeywordReturn *<exp: Exp> *Semicolon);
-parse_times!(ExpressionStmt: *<exp: Exp> *Semicolon);
+parse_times!(ReturnStmt<'static, Untyped>: *KeywordReturn *<exp: Exp> *Semicolon);
+parse_times!(ExpressionStmt<'static, Untyped>: *<exp: Exp> *Semicolon);
 
-impl FromTokens<Token, ParseError> for IfStmt {
+impl FromTokens<Token, ParseError> for IfStmt<'static, Untyped> {
     fn from_tokens<'a>(
         ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
     ) -> Result<Self, ParseError>
@@ -714,7 +749,7 @@ impl FromTokens<Token, ParseError> for IfStmt {
     }
 }
 
-impl ToTokens<Token> for IfStmt {
+impl ToTokens<Token> for IfStmt<'static, Untyped> {
     fn to_tokens(self) -> impl Iterator<Item = Token> {
         use Token::*;
         let IfStmt {
@@ -738,14 +773,14 @@ impl ToTokens<Token> for IfStmt {
     }
 }
 
-parse_times!(SwitchStmt: *KeywordSwitch *<ctx: Option<SwitchContext>> *<label: Option<LoopLabel>> *OpenParen *<case: Exp> *CloseParen *<body: Statement>);
+parse_times!(SwitchStmt<'static, Untyped>: *KeywordSwitch *<ctx: Option<SwitchContext>> *<label: Option<LoopLabel>> *OpenParen *<case: Exp> *CloseParen *<body: Statement>);
 parse_times!(BreakStmt: *KeywordBreak *<label: Option<LoopLabel>> *Semicolon);
 parse_times!(ContinueStmt: *KeywordContinue *<label: Option<LoopLabel>> *Semicolon);
-parse_times!(WhileStmt: *KeywordWhile *<label: Option<LoopLabel>> *OpenParen *<guard: Exp> *CloseParen *<body: Statement>);
-parse_times!(DoWhileStmt: *KeywordDo *<body: Statement> *KeywordWhile *<label: Option<LoopLabel>> *OpenParen *<guard: Exp> *CloseParen *Semicolon);
-parse_times!(ForStmt: *KeywordFor *<label: Option<LoopLabel>> *OpenParen *<init: ForInit> *<exp1: Option<Exp>> *Semicolon *<exp2: Option<Exp>> *CloseParen *<body: Statement>);
+parse_times!(WhileStmt<'static, Untyped>: *KeywordWhile *<label: Option<LoopLabel>> *OpenParen *<guard: Exp> *CloseParen *<body: Statement>);
+parse_times!(DoWhileStmt<'static, Untyped>: *KeywordDo *<body: Statement> *KeywordWhile *<label: Option<LoopLabel>> *OpenParen *<guard: Exp> *CloseParen *Semicolon);
+parse_times!(ForStmt<'static, Untyped>: *KeywordFor *<label: Option<LoopLabel>> *OpenParen *<init: ForInit> *<exp1: Option<Exp>> *Semicolon *<exp2: Option<Exp>> *CloseParen *<body: Statement>);
 
-impl FromTokens<Token, ParseError> for ForInit {
+impl FromTokens<Token, ParseError> for ForInit<'static, Untyped> {
     fn from_tokens<'a>(
         ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
     ) -> Result<Self, ParseError>
@@ -772,7 +807,7 @@ impl FromTokens<Token, ParseError> for ForInit {
     }
 }
 
-impl ToTokens<Token> for ForInit {
+impl ToTokens<Token> for ForInit<'static, Untyped> {
     fn to_tokens(self) -> impl Iterator<Item = Token> {
         let out: Box<dyn Iterator<Item = Token>> = match self {
             ForInit::Decl(decl) => Box::new(decl.to_tokens()),
@@ -782,10 +817,10 @@ impl ToTokens<Token> for ForInit {
     }
 }
 
-parse_times!(LabelStmt: *<label: Label> *Colon *<stmt: Statement>);
-parse_plus!(Label:
+parse_times!(LabelStmt<'static, Untyped>: *<label: Label> *Colon *<stmt: Statement>);
+parse_plus!(Label<'static, Untyped>:
     +<RawLabel>: Raw,
-    +<CaseLabel>: Case,
+    +<CaseLabel<'static, Untyped>>: Case,
 );
 parse_times!(RawLabel: *{label: Ident(_ = String)});
 
@@ -954,202 +989,223 @@ impl BinaryTok {
     }
 }
 
-impl FromTokens<Token, ParseError> for Exp {
+impl Exp<'static, Untyped> {
+    fn parse_primary<'a>(
+        ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
+    ) -> Result<Self, ParseError> {
+        parse_choices!(
+            ts,
+            Err(ParseError::NoMatches {
+                span: Span::empty()
+            }),
+            |iter| {
+                let mut span = Span::empty();
+                parse_multiple!(&mut iter, span, { *<constant: Constant> });
+
+                let constant = match constant {
+                    Constant::Int(i, span) => {
+                        if i < 2 << 32 {
+                            Constant::Int(i, span)
+                        } else {
+                            Constant::Long(i, span)
+                        }
+                    }
+                    Constant::Long(l, span) => Constant::Long(l, span),
+                };
+
+                Ok(Exp::Constant {
+                    constant,
+                    span,
+                    ty: ExpType(()),
+                })
+            },
+            |iter| {
+                let mut span = Span::empty();
+                parse_multiple!(&mut iter, span, {
+                    *{ident: Ident(_ = String)}
+                    *OpenParen
+                    *<args: CommaDelimited<Exp>>
+                    *CloseParen
+                });
+
+                Ok(Exp::FunctionCall {
+                    ident,
+                    args,
+                    span,
+                    ty: ExpType(()),
+                })
+            },
+            |iter| {
+                let mut span = Span::empty();
+                let (ident, _) = parse_token!(iter, span, Ident(_): String)?;
+                Ok(Exp::Var {
+                    ident,
+                    span,
+                    ty: ExpType(()),
+                })
+            },
+            |iter| {
+                let mut _span = Span::empty();
+                parse_token!(iter, _span, OpenParen)?;
+                let exp = Self::parse_exp(&mut iter, Precedence::lowest())?;
+                parse_token!(iter, _span, CloseParen)?;
+                // Don't include parenthesis in expression span
+                Ok(exp)
+            },
+        )
+    }
+
+    fn parse_postfix<'a>(
+        ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
+    ) -> Result<Self, ParseError> {
+        let mut iter = ts.clone();
+        let mut exp = Self::parse_primary(&mut iter)?;
+
+        let mut peek_iter = iter.clone();
+        let mut next_token = PostfixOp::from_tokens(&mut peek_iter);
+        while let Ok(op) = next_token {
+            iter = peek_iter;
+
+            // Left-associative
+            let mut span = op.span();
+            span.sconcat(exp.span());
+            exp = Exp::Unary {
+                op: UnaryOp::Postfix(op),
+                exp: Box::new(exp),
+                span,
+                ty: ExpType(()),
+            };
+
+            peek_iter = iter.clone();
+            next_token = PostfixOp::from_tokens(&mut peek_iter);
+        }
+
+        *ts = iter;
+        Ok(exp)
+    }
+
+    fn parse_unary<'a>(
+        ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
+    ) -> Result<Self, ParseError> {
+        parse_choices!(
+            ts,
+            Err(ParseError::NoMatches {
+                span: Span::empty()
+            }),
+            |iter| {
+                let prefix = PrefixOp::from_tokens(&mut iter)?;
+                let exp = Self::parse_unary(&mut iter)?;
+                let mut span = prefix.span();
+                span.sconcat(exp.span());
+                Ok(Exp::Unary {
+                    op: UnaryOp::Prefix(prefix),
+                    exp: Box::new(exp),
+                    span,
+                    ty: ExpType(()),
+                })
+            },
+            |iter| {
+                let mut span = Span::empty();
+                parse_multiple!(&mut iter, span, { *OpenParen *<raw_tys: Vec<RawTypeSpecifier>> *CloseParen });
+                let target_ty = TypeSpecifier::of_raw(raw_tys, span)?;
+                let exp = Self::parse_unary(&mut iter)?;
+                span.sconcat(exp.span());
+                Ok(Exp::Cast {
+                    target_ty,
+                    exp: Box::new(exp),
+                    span,
+                    ty: ExpType(()),
+                })
+            },
+            |iter| { Self::parse_postfix(&mut iter) },
+        )
+    }
+
+    fn parse_exp<'a>(
+        ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
+        min_prec: Precedence,
+    ) -> Result<Self, ParseError> {
+        let mut iter = ts.clone();
+        let mut left = Self::parse_unary(&mut iter)?;
+
+        let mut peek_iter = iter.clone();
+        let mut next_token = BinaryTok::from_tokens(&mut peek_iter);
+        while let Ok(op) = next_token {
+            let prec = op.precedence();
+            if prec < min_prec {
+                break;
+            }
+            iter = peek_iter;
+
+            let mut span = op.span();
+            match op {
+                BinaryTok::BinaryOp(op) => {
+                    // Left-associative
+                    let right = Self::parse_exp(&mut iter, prec.next())?;
+                    span.sconcat(left.span());
+                    span.sconcat(right.span());
+                    left = Exp::Binary {
+                        lhs: Box::new(left),
+                        op,
+                        rhs: Box::new(right),
+                        span,
+                        ty: ExpType(()),
+                    };
+                }
+                BinaryTok::AssignmentOp(op) => {
+                    // Right-associative
+                    let right = Self::parse_exp(&mut iter, prec)?;
+                    span.sconcat(left.span());
+                    span.sconcat(right.span());
+                    left = Exp::Assignment {
+                        lhs: Box::new(left),
+                        op,
+                        rhs: Box::new(right),
+                        span,
+                        ty: ExpType(()),
+                    };
+                }
+                BinaryTok::TernaryQuestion(_) => {
+                    let middle = Self::parse_exp(&mut iter, Precedence::lowest())?;
+                    parse_token!(iter, span, Colon)?;
+                    let right = Self::parse_exp(&mut iter, prec)?;
+                    span.sconcat(left.span());
+                    span.sconcat(middle.span());
+                    span.sconcat(right.span());
+                    left = Exp::Ternary {
+                        condition: left.boxed(),
+                        true_case: middle.boxed(),
+                        false_case: right.boxed(),
+                        span,
+                        ty: ExpType(()),
+                    };
+                }
+            }
+
+            peek_iter = iter.clone();
+            next_token = BinaryTok::from_tokens(&mut peek_iter);
+        }
+
+        *ts = iter;
+        Ok(left)
+    }
+}
+
+impl FromTokens<Token, ParseError> for Exp<'static, Untyped> {
     fn from_tokens<'a>(
         ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
     ) -> Result<Self, ParseError>
     where
         Token: 'a,
     {
-        fn parse_primary<'a>(
-            ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
-        ) -> Result<Exp, ParseError> {
-            parse_choices!(
-                ts,
-                Err(ParseError::NoMatches {
-                    span: Span::empty()
-                }),
-                |iter| {
-                    let mut span = Span::empty();
-                    parse_multiple!(&mut iter, span, { *<constant: Constant> });
-
-                    let constant = match constant {
-                        Constant::Int(i, span) => {
-                            if i < 2 << 32 {
-                                Constant::Int(i, span)
-                            } else {
-                                Constant::Long(i, span)
-                            }
-                        }
-                        Constant::Long(l, span) => Constant::Long(l, span),
-                    };
-
-                    Ok(Exp::Constant { constant, span })
-                },
-                |iter| {
-                    let mut span = Span::empty();
-                    parse_multiple!(&mut iter, span, {
-                        *{ident: Ident(_ = String)}
-                        *OpenParen
-                        *<args: CommaDelimited<Exp>>
-                        *CloseParen
-                    });
-
-                    Ok(Exp::FunctionCall { ident, args, span })
-                },
-                |iter| {
-                    let mut span = Span::empty();
-                    let (ident, _) = parse_token!(iter, span, Ident(_): String)?;
-                    Ok(Exp::Var { ident, span })
-                },
-                |iter| {
-                    let mut _span = Span::empty();
-                    parse_token!(iter, _span, OpenParen)?;
-                    let exp = parse_exp(&mut iter, Precedence::lowest())?;
-                    parse_token!(iter, _span, CloseParen)?;
-                    // Don't include parenthesis in expression span
-                    Ok(exp)
-                },
-            )
-        }
-
-        fn parse_postfix<'a>(
-            ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
-        ) -> Result<Exp, ParseError> {
-            let mut iter = ts.clone();
-            let mut exp = parse_primary(&mut iter)?;
-
-            let mut peek_iter = iter.clone();
-            let mut next_token = PostfixOp::from_tokens(&mut peek_iter);
-            while let Ok(op) = next_token {
-                iter = peek_iter;
-
-                // Left-associative
-                let mut span = op.span();
-                span.sconcat(exp.span());
-                exp = Exp::Unary {
-                    op: UnaryOp::Postfix(op),
-                    exp: Box::new(exp),
-                    span,
-                };
-
-                peek_iter = iter.clone();
-                next_token = PostfixOp::from_tokens(&mut peek_iter);
-            }
-
-            *ts = iter;
-            Ok(exp)
-        }
-
-        fn parse_unary<'a>(
-            ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
-        ) -> Result<Exp, ParseError> {
-            parse_choices!(
-                ts,
-                Err(ParseError::NoMatches {
-                    span: Span::empty()
-                }),
-                |iter| {
-                    let prefix = PrefixOp::from_tokens(&mut iter)?;
-                    let exp = parse_unary(&mut iter)?;
-                    let mut span = prefix.span();
-                    span.sconcat(exp.span());
-                    Ok(Exp::Unary {
-                        op: UnaryOp::Prefix(prefix),
-                        exp: Box::new(exp),
-                        span,
-                    })
-                },
-                |iter| {
-                    let mut span = Span::empty();
-                    parse_multiple!(&mut iter, span, { *OpenParen *<raw_tys: Vec<RawTypeSpecifier>> *CloseParen });
-                    let ty = TypeSpecifier::of_raw(raw_tys, span)?;
-                    let exp = parse_unary(&mut iter)?;
-                    span.sconcat(exp.span());
-                    Ok(Exp::Cast {
-                        ty,
-                        exp: Box::new(exp),
-                        span,
-                    })
-                },
-                |iter| { parse_postfix(&mut iter) },
-            )
-        }
-
-        fn parse_exp<'a>(
-            ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
-            min_prec: Precedence,
-        ) -> Result<Exp, ParseError> {
-            let mut iter = ts.clone();
-            let mut left = parse_unary(&mut iter)?;
-
-            let mut peek_iter = iter.clone();
-            let mut next_token = BinaryTok::from_tokens(&mut peek_iter);
-            while let Ok(op) = next_token {
-                let prec = op.precedence();
-                if prec < min_prec {
-                    break;
-                }
-                iter = peek_iter;
-
-                let mut span = op.span();
-                match op {
-                    BinaryTok::BinaryOp(op) => {
-                        // Left-associative
-                        let right = parse_exp(&mut iter, prec.next())?;
-                        span.sconcat(left.span());
-                        span.sconcat(right.span());
-                        left = Exp::Binary {
-                            lhs: Box::new(left),
-                            op,
-                            rhs: Box::new(right),
-                            span,
-                        };
-                    }
-                    BinaryTok::AssignmentOp(op) => {
-                        // Right-associative
-                        let right = parse_exp(&mut iter, prec)?;
-                        span.sconcat(left.span());
-                        span.sconcat(right.span());
-                        left = Exp::Assignment {
-                            lhs: Box::new(left),
-                            op,
-                            rhs: Box::new(right),
-                            span,
-                        };
-                    }
-                    BinaryTok::TernaryQuestion(_) => {
-                        let middle = parse_exp(&mut iter, Precedence::lowest())?;
-                        parse_token!(iter, span, Colon)?;
-                        let right = parse_exp(&mut iter, prec)?;
-                        span.sconcat(left.span());
-                        span.sconcat(middle.span());
-                        span.sconcat(right.span());
-                        left = Exp::Ternary {
-                            condition: left.boxed(),
-                            true_case: middle.boxed(),
-                            false_case: right.boxed(),
-                            span,
-                        };
-                    }
-                }
-
-                peek_iter = iter.clone();
-                next_token = BinaryTok::from_tokens(&mut peek_iter);
-            }
-
-            *ts = iter;
-            Ok(left)
-        }
-
-        parse_exp(ts, Precedence::lowest()).map_err(|e| ParseError::Context {
+        Self::parse_exp(ts, Precedence::lowest()).map_err(|e| ParseError::Context {
             node_name: "Exp".to_string(),
             err: Box::new(e),
         })
     }
 }
 
-impl ToTokens<Token> for Exp {
+impl ToTokens<Token> for Exp<'static, Untyped> {
     fn to_tokens(self) -> impl Iterator<Item = Token> {
         use Exp::*;
         use Token::*;
@@ -1157,24 +1213,32 @@ impl ToTokens<Token> for Exp {
             Constant {
                 constant,
                 span: _span,
+                ty: ExpType(()),
             } => Box::new(constant.to_tokens()),
             Cast {
-                ty,
+                target_ty,
                 exp,
                 span: _span,
+                ty: ExpType(()),
             } => Box::new(
                 once(OpenParen)
-                    .chain(ty.to_tokens())
+                    .chain(target_ty.to_tokens())
                     .chain(once(CloseParen))
                     .chain(once(OpenParen))
                     .chain(exp.to_tokens())
                     .chain(once(CloseParen)),
             ),
-            Var { ident, span: _span } => Box::new(once(Ident(ident))),
+            Var {
+                ident,
+                span: _span,
+
+                ty: ExpType(()),
+            } => Box::new(once(Ident(ident))),
             Unary {
                 op,
                 exp,
                 span: _span,
+                ty: ExpType(()),
             } => match op {
                 UnaryOp::Prefix(op) => Box::new(
                     op.to_tokens()
@@ -1194,6 +1258,7 @@ impl ToTokens<Token> for Exp {
                 op,
                 rhs,
                 span: _span,
+                ty: ExpType(()),
             } => Box::new(
                 once(OpenParen)
                     .chain(lhs.to_tokens())
@@ -1208,12 +1273,14 @@ impl ToTokens<Token> for Exp {
                 op,
                 rhs,
                 span: _span,
+                ty: ExpType(()),
             } => Box::new(lhs.to_tokens().chain(op.to_tokens()).chain(rhs.to_tokens())),
             Ternary {
                 condition,
                 true_case,
                 false_case,
                 span: _span,
+                ty: ExpType(()),
             } => Box::new(
                 once(OpenParen)
                     .chain(condition.to_tokens())
@@ -1227,6 +1294,7 @@ impl ToTokens<Token> for Exp {
                 ident,
                 args,
                 span: _span,
+                ty: ExpType(()),
             } => Box::new(
                 once(Ident(ident.0))
                     .chain(once(OpenParen))
@@ -1246,7 +1314,7 @@ impl ToTokens<Token> for LoopLabel {
     }
 }
 
-impl FromTokens<Token, ParseError> for CaseLabel {
+impl FromTokens<Token, ParseError> for CaseLabel<'static, Untyped> {
     fn from_tokens<'a>(
         ts: &mut impl pwcc_util::parser::CloneableIterator<Item = (&'a Token, Span)>,
     ) -> Result<Self, ParseError>
@@ -1273,7 +1341,7 @@ impl FromTokens<Token, ParseError> for CaseLabel {
     }
 }
 
-impl ToTokens<Token> for CaseLabel {
+impl<'a, S: TypeState> ToTokens<Token> for CaseLabel<'a, S> {
     fn to_tokens(self) -> impl Iterator<Item = Token> {
         let out: Box<dyn Iterator<Item = Token>> = match self {
             CaseLabel::Case(exp) => Box::new(once(Token::KeywordCase).chain(exp.to_tokens())),
@@ -1292,7 +1360,7 @@ impl ToTokens<Token> for SwitchContext {
     }
 }
 
-pub fn parse(tokens: &Vec<(Token, Span)>) -> Result<Program, ParseError> {
+pub fn parse(tokens: &Vec<(Token, Span)>) -> Result<Program<'static, Untyped>, ParseError> {
     let mut ts = as_cloneable(tokens);
     Program::from_tokens(&mut ts).and_then(|p| match ts.next() {
         Some((token, span)) => Err(ParseError::ExtraToken {

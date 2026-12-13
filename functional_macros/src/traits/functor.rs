@@ -130,7 +130,9 @@ fn emit_inductive_case<'ast>(
 
     let container_generics = container.generics();
 
-    let out_toks = if container.restricted_tys().any(|ty| ty.ident == inner_ident) {
+    let out_toks = if container.ident() == inner_ident
+        || container.restricted_tys().any(|ty| ty.ident == inner_ident)
+    {
         let (impl_generics, ty_generics, where_clause) = container_generics.split_for_impl();
         let inner_instantiation = inner
             .instantiation

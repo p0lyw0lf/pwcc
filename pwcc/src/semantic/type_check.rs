@@ -8,6 +8,8 @@ use pwcc_util::span::Span;
 
 use crate::parser::DeclArg;
 use crate::parser::Exp;
+use crate::parser::FunctionBody;
+use crate::parser::FunctionDecl;
 use crate::parser::Initializer;
 use crate::parser::StorageClass;
 use crate::parser::Untyped;
@@ -382,8 +384,8 @@ impl VisitMut for TypeChecker {
         }
     }
 
-    fn visit_mut_function_decl_pre(&mut self, decl: &mut crate::parser::FunctionDecl) {
-        let has_body = matches!(decl.body, crate::parser::FunctionBody::Defined(_));
+    fn visit_mut_function_decl_pre(&mut self, decl: &mut FunctionDecl<Untyped>) {
+        let has_body = matches!(decl.body, FunctionBody::Defined(_));
         let mut already_defined = false;
         let mut global = !is_static(&decl.ty.storage);
         let name = decl.name.0.clone();

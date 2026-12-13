@@ -8,7 +8,7 @@ use crate::parser::Constant;
 use crate::parser::Exp;
 use crate::parser::PostfixOp;
 use crate::parser::PrefixOp;
-use crate::parser::Typed;
+use crate::parser::TypeState;
 use crate::parser::UnaryOp;
 
 #[derive(Error, Diagnostic, Debug)]
@@ -25,7 +25,10 @@ pub enum Error {
 
 /// Evaluates a constant expression at compile-time. Returns an error describing why it cannot, if
 /// applicable.
-pub fn evaluate(exp: &Exp<Typed>) -> Result<isize, Error> {
+///
+/// TODO: correct rounding mode based on type. This is why I'd like it to only operate on
+/// `Exp<Typed>` (though I'll need to think of a structure that makes that possible)
+pub fn evaluate<S: TypeState>(exp: &Exp<S>) -> Result<isize, Error> {
     match exp {
         Exp::Constant {
             constant,

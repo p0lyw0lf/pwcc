@@ -3,10 +3,10 @@ use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use syn::Ident;
 
-use crate::nodes::lattice::Lattice;
+use crate::nodes::ANodes;
 use crate::traits::visit::Emitter;
 
-pub fn emit<'ast>(nodes: &Lattice<'ast>) -> TokenStream2 {
+pub fn emit<'ast>(nodes: &ANodes<'ast>) -> TokenStream2 {
     Emitter {
         prefix: "visit_mut",
         trait_name: "VisitMut",

@@ -94,8 +94,8 @@ pub fn ast(attrs: TokenStream, item: TokenStream) -> TokenStream {
             otherwise => otherwise.to_tokens(out),
         });
 
-        // First: all traits that do not care about coherence
         let nodes = crate::nodes::lattice::make_lattice(nodes);
+        let nodes = crate::nodes::coherence::filter_coherent(nodes);
 
         if options.has_any_typeclass(&[
             options::Typeclass::Foldable,
@@ -154,9 +154,6 @@ pub fn ast(attrs: TokenStream, item: TokenStream) -> TokenStream {
         if options.has_typeclass(&options::Typeclass::VisitMut) {
             out.append_all(traits::visit_mut::emit(&nodes));
         }
-
-        // Next: all traits that _do_ care about coherence
-        let nodes = crate::nodes::coherence::filter_coherent(nodes);
 
         #[cfg(feature = "functor")]
         if options.has_any_typeclass(&[options::Typeclass::Functor, options::Typeclass::TryFunctor])

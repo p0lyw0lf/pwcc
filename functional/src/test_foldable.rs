@@ -154,3 +154,18 @@ mod tree {
         assert_eq!(expected, actual);
     }
 }
+
+#[ast(typeclasses = [Foldable, FoldableMut])]
+mod generic {
+    #![allow(dead_code)]
+
+    use super::*;
+
+    #[include()]
+    pub struct Foo<T>(pub T);
+
+    pub struct Bar<U, V> {
+        pub foo1: Foo<U>,
+        pub foo2: Foo<V>,
+    }
+}

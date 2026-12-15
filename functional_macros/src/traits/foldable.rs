@@ -9,9 +9,9 @@ use syn::Ident;
 
 use crate::emitter::BodyEmitter;
 use crate::nodes::ANode;
+use crate::nodes::ANodes;
 use crate::nodes::AType;
 use crate::nodes::AVariant;
-use crate::nodes::lattice::Lattice;
 
 /// Emits a `trait_name` (Foldable) implementation for `method_name` (foldl_impl) for the given `ref_ty` (&'functional_macros)
 pub(super) struct Emitter {
@@ -169,7 +169,7 @@ impl Emitter {
         out.append_all(out_toks);
     }
 
-    pub fn emit<'ast>(&self, out: &mut TokenStream2, nodes: &Lattice<'ast>) {
+    pub fn emit<'ast>(&self, out: &mut TokenStream2, nodes: &ANodes<'ast>) {
         for container in nodes.values() {
             if !container.emittable() {
                 continue;
@@ -193,7 +193,7 @@ impl Emitter {
     }
 }
 
-pub fn emit<'ast>(out: &mut TokenStream2, nodes: &Lattice<'ast>) {
+pub fn emit<'ast>(out: &mut TokenStream2, nodes: &ANodes<'ast>) {
     Emitter {
         trait_name: Ident::new("Foldable", Span2::call_site()),
         method_name: Ident::new("foldl_impl", Span2::call_site()),

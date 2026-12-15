@@ -6,8 +6,8 @@ use quote::quote;
 use syn::Ident;
 
 use crate::emitter::BodyEmitter;
+use crate::nodes::ANodes;
 use crate::nodes::AVariant;
-use crate::nodes::lattice::Lattice;
 
 /// Emits a module `prefix` (visit), with functions `prefix_*` (visit_*) for a trait `trait_name`
 /// (Visit), for reference types `ref_ty` (&'ast), using `associated_method` (foldl_impl) to map
@@ -45,9 +45,6 @@ impl<'a> Emitter<'a> {
     ///
     /// The middle one is the one that will actually run the recursion, and the other ones are the
     /// only ones that should be overridden by implementors (for composability).
-    ///
-    /// TODO: figure out if it's possible to "seal" the implementation of the middle, so users can
-    /// _never_ override it.
     fn to_methods(&self, ty: &Ident) -> (Ident, Ident) {
         let prefix = self.to_method(ty);
         let make_ident =
@@ -85,17 +82,18 @@ impl<'a> Emitter<'a> {
     }
 
     /// Given the set of nodes, emits a definition for the Visit trait.
-    fn emit_trait<'ast>(&self, nodes: &Lattice<'ast>) -> TokenStream2 {
+    fn emit_trait<'ast>(&self, nodes: &ANodes<'ast>) -> TokenStream2 {
         let mut body = TokenStream2::new();
         let ref_ty = &self.ref_ty;
 
         for node in nodes.values() {
             let ident = &node.ident();
+            let (impl_generics, ty_generics, where_clause) = node.generics().split_for_impl();
             let (pre, post) = self.to_methods(ident);
 
             body.append_all(quote! {
-                fn #pre(&mut self, node: #ref_ty #ident) {}
-                fn #post(&mut self, node: #ref_ty #ident) {}
+                fn #pre #impl_generics (&mut self, _node: #ref_ty #ident #ty_generics) #where_clause {}
+                fn #post #impl_generics (&mut self, _node: #ref_ty #ident #ty_generics) #where_clause {}
             });
         }
 
@@ -107,7 +105,7 @@ impl<'a> Emitter<'a> {
         }
     }
 
-    fn emit_extension<'ast>(&self, nodes: &Lattice<'ast>) -> TokenStream2 {
+    fn emit_extension<'ast>(&self, nodes: &ANodes<'ast>) -> TokenStream2 {
         let trait_name = self.trait_name();
         let extension_trait_name = self.extension_trait_name();
         let generics = self.generics(TokenStream2::new());
@@ -133,32 +131,23 @@ impl<'a> Emitter<'a> {
     }
 
     /// Given the set of nodes, emits all the `visit_*` functions needed to implement the Visit trait.
-    fn emit_extension_recur<'ast>(&self, nodes: &Lattice<'ast>) -> TokenStream2 {
+    fn emit_extension_recur<'ast>(&self, nodes: &ANodes<'ast>) -> TokenStream2 {
         let mut out = TokenStream2::new();
-        let extension_trait_name = self.extension_trait_name();
-        let generics = self.generics(TokenStream2::new());
         let ref_ty = &self.ref_ty;
 
         for node in nodes.values() {
             let ident = &node.ident();
+            let (_, ty_generics, where_clause) = node.generics().split_for_impl();
             let method = self.to_method(ident);
             let (pre, post) = self.to_methods(ident);
 
             let body = self.emit_body(quote! { node }, node, &());
 
             out.append_all(quote! {
-                #[allow(unused_variables)]
-                fn #method(&mut self, node: #ref_ty #ident) {
-                    #[inline(always)]
-                    fn inner #generics (mut v: &mut FunctionalMacros, node: #ref_ty #ident)
-                    where
-                        FunctionalMacros: #extension_trait_name + ?Sized
-                    {
-                        #body
-                    }
-
+                #[allow(unused_mut, unused_variables)]
+                fn #method (mut self: &mut Self, node: #ref_ty #ident #ty_generics) #where_clause {
                     self.#pre(node);
-                    inner(self, node);
+                    #body
                     self.#post(node);
                 }
             });
@@ -169,7 +158,7 @@ impl<'a> Emitter<'a> {
 
     /// Given the set of nodes, emit a helper function that allows for chaining of different
     /// visitors.
-    fn emit_extension_chain<'ast>(&self, nodes: &Lattice<'ast>) -> (TokenStream2, TokenStream2) {
+    fn emit_extension_chain<'ast>(&self, nodes: &ANodes<'ast>) -> (TokenStream2, TokenStream2) {
         let trait_name = self.trait_name();
         let def = quote! {
             fn chain<FunctionalMacros2: #trait_name>(self, other: FunctionalMacros2) -> Tuple<Self, FunctionalMacros2>
@@ -188,13 +177,14 @@ impl<'a> Emitter<'a> {
 
         for node in nodes.values() {
             let ident = &node.ident();
+            let (impl_generics, ty_generics, where_clause) = node.generics().split_for_impl();
             let (pre, post) = self.to_methods(ident);
             body.append_all(quote! {
-                fn #pre(&mut self, node: #ref_ty #ident) {
+                fn #pre #impl_generics (&mut self, node: #ref_ty #ident #ty_generics) #where_clause {
                     self.fst.#pre(node);
                     self.snd.#pre(node);
                 }
-                fn #post(&mut self, node: #ref_ty #ident) {
+                fn #post #impl_generics (&mut self, node: #ref_ty #ident #ty_generics) #where_clause {
                     self.fst.#post(node);
                     self.snd.#post(node);
                 }
@@ -216,82 +206,16 @@ impl<'a> Emitter<'a> {
         (def, r#impl)
     }
 
-    /// It's currently not super ergonomic to write some of these visitors if they end up being
-    /// simple functions like `FnMut(Node) -> Result<Node, Error>`. We'd like to make it so that we
-    /// can write these visitors without having to do the boilerplate of defining a new struct,
-    /// handling error coalescing, etc. Fortunately it is still possible to do this in a macro!
-    ///
-    /// One note: we will still have to make it so that the functions are `FnMut(&Node) ->
-    fn emit_builder<'ast>(&self, nodes: &Lattice<'ast>) -> TokenStream2 {
-        let trait_name = self.trait_name();
-        let builder_ty_name =
-            &Ident::new(&format!("{}Builder", self.trait_name), Span2::call_site());
-        let ref_ty = &self.ref_ty;
-        let generics = self.generics(quote! { FunctionalMacrosFn });
-
-        let mut body = TokenStream2::new();
-        for node in nodes.values() {
-            let ident = &node.ident();
-            // TODO: also do post if we need. Right now though, we only need pre, so might as well
-            // generate less code lol
-            let (pre, _post) = self.to_methods(ident);
-
-            body.append_all(quote! {
-                pub fn #pre #generics (f: FunctionalMacrosFn) -> impl #trait_name + Into<Result<(), FunctionalMacros>>
-                where
-                    FunctionalMacros: Semigroup,
-                    FunctionalMacrosFn: FnMut(#ref_ty #ident) -> Result<(), FunctionalMacros>,
-                {
-                    struct FunctionalMacrosVisitor<FunctionalMacrosFn, FunctionalMacrosInner> {
-                        f: FunctionalMacrosFn,
-                        inner: Result<(), FunctionalMacrosInner>,
-                    }
-
-                    impl<FunctionalMacrosFn, FunctionalMacrosInner> Into<Result<(), FunctionalMacrosInner>> for FunctionalMacrosVisitor<FunctionalMacrosFn, FunctionalMacrosInner> {
-                        fn into(self) -> Result<(), FunctionalMacrosInner> {
-                            self.inner
-                        }
-                    }
-
-                    impl #generics #trait_name for FunctionalMacrosVisitor<FunctionalMacrosFn, FunctionalMacros>
-                    where
-                        FunctionalMacros: Semigroup,
-                        FunctionalMacrosFn: FnMut(#ref_ty #ident) -> Result<(), FunctionalMacros>,
-                    {
-                        fn #pre(&mut self, node: #ref_ty #ident) {
-                            let out = (self.f)(node);
-                            self.inner.sconcat(out);
-                        }
-                    }
-
-                    FunctionalMacrosVisitor {
-                        f,
-                        inner: Ok(()),
-                    }
-                }
-            });
-        }
-
-        quote! {
-            pub struct #builder_ty_name;
-            impl #builder_ty_name {
-                #body
-            }
-        }
-    }
-
-    pub fn emit<'ast>(&self, nodes: &Lattice<'ast>) -> TokenStream2 {
+    pub fn emit<'ast>(&self, nodes: &ANodes<'ast>) -> TokenStream2 {
         let prefix = Ident::new(self.prefix, Span2::call_site());
         let def_trait = self.emit_trait(nodes);
         let def_extension = self.emit_extension(nodes);
-        let def_builder = self.emit_builder(nodes);
 
         quote! {
             pub mod #prefix {
                 use super::*;
                 #def_trait
                 #def_extension
-                #def_builder
             }
         }
     }
@@ -310,7 +234,7 @@ impl<'ast> BodyEmitter<'ast> for Emitter<'_> {
                 // It's a little strange, but it works! We do need something to go into wrapper
                 // types like Box and Option, so this is that.
                 out.append_all(quote! {
-                    v = #field_ident.#associated_method(&mut |v: &mut FunctionalMacros, n| { v.#method(n); v }, v, RecursiveCall::None);
+                    self = #field_ident.#associated_method(&mut |v: &mut Self, n| { v.#method(n); v }, self, RecursiveCall::None);
                 });
             }
         }
@@ -319,7 +243,7 @@ impl<'ast> BodyEmitter<'ast> for Emitter<'_> {
     }
 }
 
-pub fn emit<'ast>(nodes: &Lattice<'ast>) -> TokenStream2 {
+pub fn emit<'ast>(nodes: &ANodes<'ast>) -> TokenStream2 {
     Emitter {
         prefix: "visit",
         trait_name: "Visit",

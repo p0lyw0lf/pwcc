@@ -75,17 +75,23 @@ fn main() -> Result<()> {
         .into_diagnostic()
         .wrap_err("Error reading file")?;
 
-    let tokens = lexer::lex(&source).map_err(|e| {
-        Report::from(e)
-            .with_source_code(source.clone())
-            .wrap_err("Error lexing")
-    })?;
+    let tokens = lexer::lex(&source);
 
     if stage == Lex {
+        // Normally, lexing doesn't produce a `Result<>` because we want the parser to be resilient
+        // to bad tokens/bad structure. But for the "--lex" flag, we should return whether we have
+        // any error tokens or not.
+        let mut has_err = false;
         for token in tokens.into_iter() {
             println!("{}: {}", token.0, token.1);
+            has_err |= matches!(token.0, lexer::Token::Error);
         }
-        return Ok(());
+        // TODO: make these use miette diagnostics
+        return if has_err {
+            Err(diagnostic!("lex error").into())
+        } else {
+            Ok(())
+        };
     }
 
     let tree = parser::parse(&tokens).map_err(|e| {

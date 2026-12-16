@@ -1,75 +1,152 @@
-use pwcc_util::lexer::StripSuffix;
+use logos::Logos;
+
 use pwcc_util::span::Span;
 
 #[cfg(test)]
 mod test;
 
-pwcc_util::tokens! {
-Tokenizer for Token with LexError:
-    r"break\b": KeywordBreak,
-    r"case\b": KeywordCase,
-    r"continue\b": KeywordContinue,
-    r"default\b": KeywordDefault,
-    r"do\b": KeywordDo,
-    r"else\b": KeywordElse,
-    r"extern\b": KeywordExtern,
-    r"for\b": KeywordFor,
-    r"goto\b": KeywordGoto,
-    r"if\b": KeywordIf,
-    r"int\b": KeywordInt,
-    r"long\b": KeywordLong,
-    r"return\b": KeywordReturn,
-    r"static\b": KeywordStatic,
-    r"switch\b": KeywordSwitch,
-    r"void\b": KeywordVoid,
-    r"while\b": KeywordWhile,
-    r"[a-zA-Z_]\w*\b": Ident(String),
-    r"[0-9]+[lL]\b": ConstantLong(StripSuffix<isize, 1>),
-    r"[0-9]+\b": ConstantInt(isize),
-    r"!=": NotEqual,
-    r"%=": PercentEqual,
-    r"&=": AmpersandEqual,
-    r"-=": MinusEqual,
-    r"/=": ForwardSlashEqual,
-    r"<<=": LeftShiftEqual,
-    r">>=": RightShiftEqual,
-    r"\*=": StarEqual,
-    r"\+=": PlusEqual,
-    r"\^=": CaretEqual,
-    r"\|=": PipeEqual,
-    r"&&": DoubleAmpersand,
-    r"--": Decrement,
-    r"<<": LeftShift,
-    r"<=": LessThanEqual,
-    r"==": DoubleEqual,
-    r">=": GreaterThanEqual,
-    r">>": RightShift,
-    r"\+\+": Increment,
-    r"\|\|": DoublePipe,
-    r"!": Exclamation,
-    r"%": Percent,
-    r"&": Ampersand,
-    r",": Comma,
-    r"-": Minus,
-    r"/": ForwardSlash,
-    r":": Colon,
-    r";": Semicolon,
-    r"<": LessThan,
-    r"=": Equal,
-    r">": GreaterThan,
-    r"\(": OpenParen,
-    r"\)": CloseParen,
-    r"\*": Star,
-    r"\+": Plus,
-    r"\?": Question,
-    r"\^": Caret,
-    r"\{": OpenBrace,
-    r"\|": Pipe,
-    r"\}": CloseBrace,
-    r"~": Tilde,
+#[derive(Debug, PartialEq, Clone, Logos)]
+pub enum Token {
+    #[token("break")]
+    KeywordBreak,
+    #[token("case")]
+    KeywordCase,
+    #[token("continue")]
+    KeywordContinue,
+    #[token("default")]
+    KeywordDefault,
+    #[token("do")]
+    KeywordDo,
+    #[token("else")]
+    KeywordElse,
+    #[token("extern")]
+    KeywordExtern,
+    #[token("for")]
+    KeywordFor,
+    #[token("goto")]
+    KeywordGoto,
+    #[token("if")]
+    KeywordIf,
+    #[token("int")]
+    KeywordInt,
+    #[token("long")]
+    KeywordLong,
+    #[token("return")]
+    KeywordReturn,
+    #[token("static")]
+    KeywordStatic,
+    #[token("switch")]
+    KeywordSwitch,
+    #[token("void")]
+    KeywordVoid,
+    #[token("while")]
+    KeywordWhile,
+    #[regex(r"[a-zA-Z_]\w*", |lex| Some(String::from(lex.slice())))]
+    Ident(String),
+    #[regex(r"[0-9]+[lL]", |lex| lex.slice().parse().ok())]
+    ConstantLong(isize),
+    #[regex(r"[0-9]+", |lex| lex.slice().parse().ok())]
+    ConstantInt(isize),
+    #[token("!=")]
+    NotEqual,
+    #[token("%=")]
+    PercentEqual,
+    #[token("&=")]
+    AmpersandEqual,
+    #[token("-=")]
+    MinusEqual,
+    #[token("/=")]
+    ForwardSlashEqual,
+    #[token("<<=")]
+    LeftShiftEqual,
+    #[token(">>=")]
+    RightShiftEqual,
+    #[token("*=")]
+    StarEqual,
+    #[token("+=")]
+    PlusEqual,
+    #[token("^=")]
+    CaretEqual,
+    #[token("|=")]
+    PipeEqual,
+    #[token("&&")]
+    DoubleAmpersand,
+    #[token("--")]
+    Decrement,
+    #[token("<<")]
+    LeftShift,
+    #[token("<=")]
+    LessThanEqual,
+    #[token("==")]
+    DoubleEqual,
+    #[token(">=")]
+    GreaterThanEqual,
+    #[token(">>")]
+    RightShift,
+    #[token("++")]
+    Increment,
+    #[token("||")]
+    DoublePipe,
+    #[token("!")]
+    Exclamation,
+    #[token("%")]
+    Percent,
+    #[token("&")]
+    Ampersand,
+    #[token(",")]
+    Comma,
+    #[token("-")]
+    Minus,
+    #[token("/")]
+    ForwardSlash,
+    #[token(":")]
+    Colon,
+    #[token(";")]
+    Semicolon,
+    #[token("<")]
+    LessThan,
+    #[token("=")]
+    Equal,
+    #[token(">")]
+    GreaterThan,
+    #[token("(")]
+    OpenParen,
+    #[token(")")]
+    CloseParen,
+    #[token("*")]
+    Star,
+    #[token("+")]
+    Plus,
+    #[token("?")]
+    Question,
+    #[token("^")]
+    Caret,
+    #[token("{")]
+    OpenBrace,
+    #[token("|")]
+    Pipe,
+    #[token("}")]
+    CloseBrace,
+    #[token("~")]
+    Tilde,
+
+    #[regex(r"\s+")]
+    Whitespaces,
+    #[end]
+    EndOfFile,
+
+    Error,
 }
 
-pub fn lex(source: &str) -> Result<Vec<(Token, Span)>, LexError> {
-    let t = Tokenizer::new();
-    pwcc_util::lexer::lex(source, move |s, i| t.consume_token(s, i))
+pub fn lex(source: &str) -> Vec<(Token, Span)> {
+    Token::lexer(source)
+        .spanned()
+        .map(|(tok, span)| {
+            let tok = match tok {
+                Ok(tok) => tok,
+                Err(()) => Token::Error,
+            };
+            (tok, span.into())
+        })
+        .collect()
 }

@@ -10,7 +10,7 @@ mod storage_check;
 mod type_check;
 
 fn parse(source: &str) -> Program {
-    let tokens = lex(source).expect("lex failed");
+    let tokens = lex(source);
     let mut iter = as_cloneable(&tokens);
     Program::from_tokens(&mut iter).expect("parse failed")
 }

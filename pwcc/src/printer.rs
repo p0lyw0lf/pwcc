@@ -72,6 +72,9 @@ impl Display for Token {
                 Star => write!(f, "*"),
                 StarEqual => write!(f, "*="),
                 Tilde => write!(f, "~"),
+                Whitespaces => write!(f, " "),
+                EndOfFile => Ok(()),
+                Error => write!(f, "<%<HOLE>%>"),
             }
         } else {
             // Used for error output

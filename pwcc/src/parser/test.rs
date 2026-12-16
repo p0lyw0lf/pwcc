@@ -11,11 +11,7 @@ use std::fmt::Debug;
 const span: Span = Span::empty();
 
 fn lex(source: &str) -> Vec<Token> {
-    crate::lexer::lex(source)
-        .expect("lex failed")
-        .into_iter()
-        .map(|s| s.0)
-        .collect()
+    crate::lexer::lex(source).into_iter().map(|s| s.0).collect()
 }
 
 fn assert_forwards<T: FromTokens<Token, ParseError> + Debug + PartialEq>(

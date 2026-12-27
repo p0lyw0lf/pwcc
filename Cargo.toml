@@ -2,9 +2,7 @@
 resolver = "1"
 members = [
   "functional",
-  "functional_macros",
   "pwcc",
   "pwcc_bin",
   "pwcc_util",
-  "pwcc_util_macros",
 ]

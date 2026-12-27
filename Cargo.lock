@@ -92,19 +92,6 @@ checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 [[package]]
 name = "functional"
 version = "0.0.10"
-dependencies = [
- "functional_macros",
- "paste",
-]
-
-[[package]]
-name = "functional_macros"
-version = "0.0.10"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
 
 [[package]]
 name = "gimli"
@@ -317,12 +304,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87951d615e539b79093477ecd12fd25e8870d41a7f842dfb76bbda747f971117"
 
 [[package]]
-name = "paste"
-version = "1.0.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
-
-[[package]]
 name = "potential_utf"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -347,7 +328,6 @@ name = "pwcc"
 version = "0.0.10"
 dependencies = [
  "functional",
- "functional_macros",
  "logos",
  "miette",
  "pwcc_util",
@@ -370,18 +350,8 @@ version = "0.0.10"
 dependencies = [
  "functional",
  "miette",
- "pwcc_util_macros",
  "regex",
  "thiserror",
-]
-
-[[package]]
-name = "pwcc_util_macros"
-version = "0.0.10"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]

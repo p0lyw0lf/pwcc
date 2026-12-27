@@ -5,7 +5,6 @@ edition = "2024"
 
 [dependencies]
 functional = { path = "../functional" }
-functional_macros = { path = "../functional_macros" }
 pwcc_util = { path = "../pwcc_util" }
 miette = "7.5"
 regex = "1.13.*"

@@ -63,6 +63,8 @@ where
     }
 }
 
+crate::residual!(Span);
+
 pub struct Spanned<T> {
     pub span: Span,
     pub data: T,

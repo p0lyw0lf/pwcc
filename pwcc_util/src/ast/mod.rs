@@ -300,7 +300,6 @@ macro_rules! transform {
                     $post_i
                 };)?
 
-                let r = $crate::ast::wrap::FromResidual::from_residual(r);
                 let i = <<$b as Knot>::$ident as $crate::ast::wrap::Wrapper>::wrap(i, r);
                 i
             }
@@ -315,7 +314,6 @@ macro_rules! transform {
             fn $ident(&mut self, i: <$a as Scheme>::$ident) -> <$b as Scheme>::$ident {
                 let (i, r) = <<$a as Knot>::$ident as $crate::ast::wrap::Wrapper>::unwrap(i);
                 let i = i.map(self);
-                let r = $crate::ast::wrap::FromResidual::from_residual(r);
                 let i = <<$b as Knot>::$ident as $crate::ast::wrap::Wrapper>::wrap(i, r);
                 i
             }

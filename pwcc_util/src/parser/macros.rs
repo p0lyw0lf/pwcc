@@ -87,9 +87,10 @@ macro_rules! parse_choices {
 /// applied to MUST have exactly the fields specified, and a field `span: Span` for storing the
 /// overall span.
 ///
-/// ```rust,ignore
+/// ```
 /// use logos::Logos;
 ///
+/// use pwcc_util::ast::wrap::Owned;
 /// use pwcc_util::parse_times;
 /// use pwcc_util::parser::FromTokens;
 /// use pwcc_util::parser::ToTokens;
@@ -120,15 +121,16 @@ macro_rules! parse_choices {
 ///     }
 /// }
 ///
-/// #[derive(Debug, PartialEq)]
-/// struct AB {
-///     nc: NC,
+/// pwcc_util::mk_ast! {
+///     struct AB {
+///         <nc: NC>,
+///     },
+///     struct NC {
+///         (n: (usize, Span)),
+///     },
 /// }
-///
-/// #[derive(Debug, PartialEq)]
-/// struct NC {
-///     n: (usize, Span),
-/// }
+/// struct S;
+/// knot!(S { all Spanned<Owned>; });
 ///
 /// parse_times!(AB: *A *B *<nc: NC>);
 /// parse_times!(NC: *{n: N(_ = usize)} *C);

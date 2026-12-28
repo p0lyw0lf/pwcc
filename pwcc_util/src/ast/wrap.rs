@@ -1,3 +1,5 @@
+use crate::span::Spanned;
+
 pub trait Wrapper {
     type Wrap<T>;
     type Residual;
@@ -5,7 +7,9 @@ pub trait Wrapper {
     fn unwrap<T>(w: Self::Wrap<T>) -> (T, Self::Residual);
     fn unwrap_mut<T>(w: &mut Self::Wrap<T>) -> &mut T;
 
-    fn wrap<T>(t: T, r: Self::Residual) -> Self::Wrap<T>;
+    fn wrap<T, R>(t: T, r: R) -> Self::Wrap<T>
+    where
+        Self::Residual: FromResidual<R>;
 }
 
 /// Like [`std::convert::From`], but avoids conflicts
@@ -15,6 +19,15 @@ pub trait FromResidual<T> {
 
 impl<T> FromResidual<T> for () {
     fn from_residual(_residual: T) {}
+}
+
+impl<T, U> FromResidual<T> for (U, ())
+where
+    U: FromResidual<T>,
+{
+    fn from_residual(t: T) -> Self {
+        (U::from_residual(t), ())
+    }
 }
 
 /// For writing base implementations of [`IntoResidual`] and [`FromResidual`], avoiding orphan rule
@@ -47,7 +60,10 @@ impl Wrapper for Owned {
         t
     }
 
-    fn wrap<T>(t: T, (): ()) -> T {
+    fn wrap<T, R>(t: T, _r: R) -> T
+    where
+        (): FromResidual<R>,
+    {
         t
     }
 }
@@ -64,14 +80,19 @@ impl<W: Wrapper> Wrapper for Boxed<W> {
         W::unwrap_mut(w.as_mut())
     }
 
-    fn wrap<T>(t: T, r: W::Residual) -> Self::Wrap<T> {
+    fn wrap<T, R>(t: T, r: R) -> Self::Wrap<T>
+    where
+        Self::Residual: FromResidual<R>,
+    {
         Box::new(W::wrap(t, r))
     }
 }
 
-pub struct Spanned<W>(core::marker::PhantomData<W>);
-impl<W: Wrapper> Wrapper for crate::span::Spanned<W> {
-    type Wrap<T> = crate::span::Spanned<W::Wrap<T>>;
+impl<W: Wrapper> Wrapper for Spanned<W>
+where
+    W::Residual: FromResidual<W::Residual>,
+{
+    type Wrap<T> = Spanned<W::Wrap<T>>;
     type Residual = (crate::span::Span, W::Residual);
 
     fn unwrap<T>(w: <Self as Wrapper>::Wrap<T>) -> (T, Self::Residual) {
@@ -82,7 +103,11 @@ impl<W: Wrapper> Wrapper for crate::span::Spanned<W> {
         W::unwrap_mut(&mut w.data)
     }
 
-    fn wrap<T>(t: T, (span, r): Self::Residual) -> Self::Wrap<T> {
+    fn wrap<T, R>(t: T, r: R) -> Self::Wrap<T>
+    where
+        Self::Residual: FromResidual<R>,
+    {
+        let (span, r) = <Self::Residual as FromResidual<R>>::from_residual(r);
         crate::span::Spanned {
             data: W::wrap(t, r),
             span,

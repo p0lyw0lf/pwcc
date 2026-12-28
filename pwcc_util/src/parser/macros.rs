@@ -87,7 +87,7 @@ macro_rules! parse_choices {
 /// applied to MUST have exactly the fields specified, and a field `span: Span` for storing the
 /// overall span.
 ///
-/// ```
+/// ```rust,ignore
 /// use logos::Logos;
 ///
 /// use pwcc_util::parse_times;

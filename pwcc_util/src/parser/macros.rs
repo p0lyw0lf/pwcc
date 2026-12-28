@@ -331,7 +331,7 @@ macro_rules! parse_plus {
 
         impl $crate::parser::FromTokens<Token, $crate::parser::error::ParseError<Token>> for $node {
             fn from_tokens<'a>(
-                ts: &mut impl $crate::parser::CloneableIterator<Item = (&'a Token, $crate::span::Span)>,
+                ts: &mut impl $crate::parser::CloneableIterator<Item = $crate::span::Spanned<&'a Token>>,
             ) -> Result<Self, $crate::parser::error::ParseError<Token>>
             where
                 Token: 'a,

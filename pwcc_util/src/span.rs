@@ -63,20 +63,28 @@ where
     }
 }
 
+pub struct Spanned<T> {
+    pub span: Span,
+    pub data: T,
+}
+
 /// Trait to extract the Span from a given node, without needing to go thru an `Into`
 /// implementation.
-pub trait Spanned {
+pub trait Spanning {
     fn span(&self) -> Span;
 }
 
-// Re-export the derive macro for this trait.
-pub use pwcc_util_macros::Spanned;
+impl<T> Spanning for Spanned<T> {
+    fn span(&self) -> Span {
+        self.span
+    }
+}
 
-/// A macro for deriving trivial implementations of `Spanned`, for placeholder nodes and such.
+/// A macro for deriving trivial implementations of `Spanning`, for placeholder nodes and such.
 #[macro_export]
-macro_rules! spanned_empty {
+macro_rules! spanning_empty {
     ($node:ident) => {
-        impl $crate::span::Spanned for $node {
+        impl $crate::span::Spanning for $node {
             fn span(&self) -> $crate::span::Span {
                 $crate::span::Span::empty()
             }
@@ -84,24 +92,24 @@ macro_rules! spanned_empty {
     };
 }
 
-impl<T> Spanned for (T, Span) {
+impl<T> Spanning for (T, Span) {
     fn span(&self) -> Span {
         self.1
     }
 }
 
-impl<T> Spanned for Box<T>
+impl<T> Spanning for Box<T>
 where
-    T: Spanned,
+    T: Spanning,
 {
     fn span(&self) -> Span {
         (**self).span()
     }
 }
 
-impl<T> Spanned for Option<T>
+impl<T> Spanning for Option<T>
 where
-    T: Spanned,
+    T: Spanning,
 {
     fn span(&self) -> Span {
         match self {
@@ -111,9 +119,9 @@ where
     }
 }
 
-impl<T> Spanned for Vec<T>
+impl<T> Spanning for Vec<T>
 where
-    T: Spanned,
+    T: Spanning,
 {
     fn span(&self) -> Span {
         let mut out = Span::empty();

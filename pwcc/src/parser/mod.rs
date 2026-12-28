@@ -14,7 +14,7 @@ use pwcc_util::parser::ToTokens;
 use pwcc_util::parser::as_cloneable;
 use pwcc_util::span::Span;
 use pwcc_util::span::Spanned;
-use pwcc_util::spanned_empty;
+use pwcc_util::spanning_empty;
 
 use crate::lexer::Token;
 use crate::parser::helpers::CommaDelimited;

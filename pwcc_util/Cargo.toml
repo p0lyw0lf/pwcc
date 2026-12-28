@@ -6,5 +6,7 @@ edition = "2024"
 [dependencies]
 functional = { path = "../functional" }
 miette = "7.5"
-regex = "1.13.*"
 thiserror = "2.0"
+
+[dev-dependencies]
+logos = "0.16"

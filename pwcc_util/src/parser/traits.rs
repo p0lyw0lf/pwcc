@@ -9,11 +9,11 @@ use crate::span::Spanned;
 /// + we successfully parse the current node, in which case we keep the current iterator.
 pub trait CloneableIterator: Iterator + Clone {}
 
-/// Creates a CloneableIterator from `Vec<(T, Span)>`, created with `lex()`, for use with the
+/// Creates a CloneableIterator from `Vec<Spanned<T>>`, created with `lex()`, for use with the
 /// parser.
-pub fn as_cloneable<T>(tokens: &Vec<(T, Span)>) -> impl CloneableIterator<Item = (&'_ T, Span)> {
+pub fn as_cloneable<T>(tokens: &Vec<Spanned<T>>) -> impl CloneableIterator<Item = Spanned<&'_ T>> {
     struct SliceOffset<'a, T> {
-        slice: &'a [(T, Span)],
+        slice: &'a [Spanned<T>],
         offset: usize,
     }
 
@@ -29,15 +29,15 @@ pub fn as_cloneable<T>(tokens: &Vec<(T, Span)>) -> impl CloneableIterator<Item =
     }
 
     impl<'a, T> Iterator for SliceOffset<'a, T> {
-        type Item = (&'a T, Span);
+        type Item = Spanned<&'a T>;
         fn next(&mut self) -> Option<Self::Item> {
             if self.offset >= self.slice.len() {
                 return None;
             }
 
-            let (token, span) = &self.slice[self.offset];
+            let Spanned { data, span } = &self.slice[self.offset];
             self.offset += 1;
-            Some((token, *span))
+            Some(Spanned { data, span: *span })
         }
 
         fn size_hint(&self) -> (usize, Option<usize>) {
@@ -54,18 +54,21 @@ pub fn as_cloneable<T>(tokens: &Vec<(T, Span)>) -> impl CloneableIterator<Item =
     }
 }
 
-pub trait FromTokens<Token, Error>: Sized + Spanned {
+pub trait FromTokens<Token, Error>: Sized {
     /// If this returns Ok(), then `ts` has been advanced past the parsed item.
     /// If this returns Err(), then `ts` MUST remain where it was before this function was called.
     fn from_tokens<'a>(
-        ts: &mut impl CloneableIterator<Item = (&'a Token, Span)>,
+        ts: &mut impl CloneableIterator<Item = Spanned<&'a Token>>,
     ) -> Result<Self, Error>
     where
         Token: 'a;
     fn from_raw_tokens(ts: impl IntoIterator<Item = Token>) -> Result<Self, Error> {
         let tokens = ts
             .into_iter()
-            .map(|token| (token, Span::empty()))
+            .map(|token| Spanned {
+                data: token,
+                span: Span::empty(),
+            })
             .collect::<Vec<_>>();
         let mut tokens = as_cloneable(&tokens);
         Self::from_tokens(&mut tokens)
@@ -77,7 +80,7 @@ where
     T: FromTokens<Token, Error>,
 {
     fn from_tokens<'a>(
-        ts: &mut impl CloneableIterator<Item = (&'a Token, Span)>,
+        ts: &mut impl CloneableIterator<Item = Spanned<&'a Token>>,
     ) -> Result<Self, Error>
     where
         Token: 'a,
@@ -94,7 +97,7 @@ where
     T: FromTokens<Token, Error>,
 {
     fn from_tokens<'a>(
-        ts: &mut impl CloneableIterator<Item = (&'a Token, Span)>,
+        ts: &mut impl CloneableIterator<Item = Spanned<&'a Token>>,
     ) -> Result<Self, Error>
     where
         Token: 'a,
@@ -115,7 +118,7 @@ where
     T: FromTokens<Token, Error>,
 {
     fn from_tokens<'a>(
-        ts: &mut impl CloneableIterator<Item = (&'a Token, Span)>,
+        ts: &mut impl CloneableIterator<Item = Spanned<&'a Token>>,
     ) -> Result<Self, Error>
     where
         Token: 'a,

@@ -10,13 +10,13 @@ macro_rules! parse_token {
                     expected: $token$((<$ty as Default>::default().into()))?.clone(),
                 }),
                 #[allow(clippy::redundant_pattern)]
-                Some(($token$((v @ $pat))?, span)) => {
+                Some($crate::span::Spanned { data: $token$((v @ $pat))?, span }) => {
                     $span.sconcat(span);
-                    Ok(($(<$ty>::from(v.clone()), span)?))
+                    Ok(($($crate::span::Spanned { data: <$ty>::from(v.clone()), span })?))
                 }
-                Some((t, span)) => Err($crate::parser::error::ParseError::UnexpectedToken {
+                Some($crate::span::Spanned { data, span }) => Err($crate::parser::error::ParseError::UnexpectedToken {
                     expected: $token$((<$ty as Default>::default().into()))?.clone(),
-                    actual: t.clone(),
+                    actual: data.clone(),
                     span,
                 }),
             }
@@ -31,7 +31,7 @@ macro_rules! parse_multiple {
     ($ts:expr, $span:ident, { $(
         *
         $($m_token:ident)?
-        $(<$m_sname:ident : $m_subnode:ty>)?
+        $(<$m_sname:ident : $m_snode:ident < $m_sscheme:ty > >)?
         $({$m_cname:ident : $m_ctoken:ident ($m_pat:pat = $m_ty:ty) })?
         $(,)?
     )* }) => {
@@ -43,7 +43,7 @@ macro_rules! parse_multiple {
             $(
                 $($crate::parse_token!(iter, $span, $m_token)?;)?
                 $(
-                    let $m_sname: $m_subnode = $crate::parser::FromTokens::from_tokens(&mut iter)?;
+                    let $m_sname: <$m_sscheme as Scheme>::$m_snode = $crate::parser::FromTokens::from_tokens(&mut iter)?;
                     functional::Semigroup::sconcat(&mut $span, $crate::span::Spanning::span(&$m_sname));
                 )?
                 $(let $m_cname = $crate::parse_token!(iter, $span, $m_ctoken($m_pat): $m_ty)?;)?
@@ -79,6 +79,90 @@ macro_rules! parse_choices {
     }
 }
 
+// TODO: convert this to doctest
+#[cfg(test)]
+mod test {
+
+    use logos::Logos;
+
+    use crate::ast::wrap::Owned;
+    use crate::parse_times;
+    use crate::parser::FromTokens;
+    use crate::parser::ToTokens;
+    use crate::parser::as_cloneable;
+    use crate::span::Span;
+    use crate::span::Spanned;
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Logos)]
+    enum Token {
+        #[token("a")]
+        A,
+        #[token("b")]
+        B,
+        #[token("c")]
+        C,
+        #[regex("[0-9]+", |lex| lex.slice().parse().ok())]
+        N(usize),
+    }
+
+    impl std::fmt::Display for Token {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            match self {
+                Self::A => write!(f, "a"),
+                Self::B => write!(f, "b"),
+                Self::C => write!(f, "c"),
+                Self::N(n) => write!(f, "{n}"),
+            }
+        }
+    }
+
+    crate::mk_ast! {
+        struct AB {
+            <nc: NC>,
+        },
+        struct NC {
+            (n: (usize, Span)),
+        },
+    }
+    struct S;
+    knot!(S { all Spanned<Owned>; });
+
+    parse_times!(AB<S>: *A *B *<nc: NC>);
+    parse_times!(NC<S>: *{n: N(_ = usize)} *C);
+
+    #[test]
+    fn sanity() {
+        let ts = Token::lexer("ab2c")
+            .spanned()
+            .map(|(tok, span)| Spanned {
+                data: tok.unwrap(),
+                span: span.into(),
+            })
+            .collect();
+        let ts = as_cloneable(&ts);
+
+        let ab: AB = FromTokens::<Token, _>::from_tokens(&mut ts.clone()).unwrap();
+        assert_eq!(
+            ab,
+            Spanned {
+                data: AB {
+                    nc: Spanned {
+                        data: NC {
+                            n: (2, (2, 1).into()),
+                        },
+                        span: (2, 2).into(),
+                    },
+                },
+                span: (0, 4).into(),
+            }
+        );
+        assert_eq!(
+            ToTokens::<Token>::to_tokens(ab).collect::<Vec<_>>(),
+            vec![Token::A, Token::B, Token::N(2), Token::C,]
+        );
+    }
+}
+
 /// This macro allows you to parse a given node as a "multiplication node", that is, a series of
 /// tokens that all must be matched in order for the overall node to match. It generates
 /// `FromTokens` and `ToTokens` implementations to accomplish this.
@@ -86,88 +170,17 @@ macro_rules! parse_choices {
 /// This macro MUST be run with the symbol `Token` in scope. Also, the node it is
 /// applied to MUST have exactly the fields specified, and a field `span: Span` for storing the
 /// overall span.
-///
-/// ```
-/// use logos::Logos;
-///
-/// use pwcc_util::ast::wrap::Owned;
-/// use pwcc_util::parse_times;
-/// use pwcc_util::parser::FromTokens;
-/// use pwcc_util::parser::ToTokens;
-/// use pwcc_util::parser::as_cloneable;
-/// use pwcc_util::span::Span;
-/// use pwcc_util::span::Spanned;
-///
-/// #[derive(Clone, Copy, Debug, PartialEq, Eq, Logos)]
-/// enum Token {
-///     #[token("a")]
-///     A,
-///     #[token("b")]
-///     B,
-///     #[token("c")]
-///     C,
-///     #[regex("[0-9]+", |lex| lex.slice().parse().ok())]
-///     N(usize),
-/// }
-///
-/// impl std::fmt::Display for Token {
-///     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-///         match self {
-///             Self::A => write!(f, "a"),
-///             Self::B => write!(f, "b"),
-///             Self::C => write!(f, "c"),
-///             Self::N(n) => write!(f, "{n}"),
-///         }
-///     }
-/// }
-///
-/// pwcc_util::mk_ast! {
-///     struct AB {
-///         <nc: NC>,
-///     },
-///     struct NC {
-///         (n: (usize, Span)),
-///     },
-/// }
-/// struct S;
-/// knot!(S { all Spanned<Owned>; });
-///
-/// parse_times!(AB: *A *B *<nc: NC>);
-/// parse_times!(NC: *{n: N(_ = usize)} *C);
-///
-/// let ts = Token::lexer("ab2c").spanned().map(|(tok, span)| Spanned { data: tok.unwrap(), span: span.into() }).collect();
-/// let ts = as_cloneable(&ts);
-///
-/// let ab: AB = FromTokens::<Token, _>::from_tokens(&mut ts.clone()).unwrap();
-/// assert_eq!(ab, Spanned {
-///     data: AB {
-///         nc: Spanned {
-///             data: NC {
-///                 n: (2, (2, 1).into()),
-///             },
-///             span: (2, 2).into(),
-///         },
-///     },
-///     span: (0, 4).into(),
-/// });
-/// assert_eq!(ToTokens::<Token>::to_tokens(ab).collect::<Vec<_>>(), vec![
-///     Token::A,
-///     Token::B,
-///     Token::N(2),
-///     Token::C,
-/// ]);
-/// ```
 #[macro_export]
 macro_rules! parse_times {
-    ($node:ty : $(
+    ($node:ident < $scheme:ty > : $(
         *
         $($m_token:ident)?
-        $(<$m_sname:ident : $m_subnode:ty>)?
+        $(<$m_sname:ident : $m_subnode:ident>)?
         $({$m_cname:ident : $m_ctoken:ident ($m_pat:pat = $m_ty:ty) })?
         $(,)?
     )* ) => {
-        impl $node {
-            fn __pwcc_from_tokens<'a>(ts: &mut impl $crate::parser::CloneableIterator<Item = (&'a Token, $crate::span::Span)>) -> Result<$crate::span::Spanned<$node>, $crate::parser::error::ParseError<Token>>
+        impl $node < $scheme > {
+            fn __pwcc_from_tokens<'a>(ts: &mut impl $crate::parser::CloneableIterator<Item = $crate::span::Spanned<&'a Token>>) -> Result<<$scheme as Scheme>::$node, $crate::parser::error::ParseError<Token>>
             where
                 Token: 'a,
             {
@@ -175,46 +188,45 @@ macro_rules! parse_times {
                 $crate::parse_multiple!(ts, span, { $(
                     *
                     $($m_token)?
-                    $(<$m_sname: $m_subnode>)?
+                    $(<$m_sname: $m_subnode <$scheme> >)?
                     $({$m_cname: $m_ctoken ($m_pat = $m_ty) })?
                 )* });
-                Ok(Spanned {
-                    data: Self {$(
-                        $($m_sname,)?
-                        $($m_cname,)?
-                    )*},
-                    span,
-                })
+                let out = Self {$(
+                    $($m_sname,)?
+                    $($m_cname,)?
+                )*};
+                Ok(<<$scheme as Knot>::$node as $crate::ast::wrap::Wrapper>::wrap(out, span))
             }
         }
 
-        impl $crate::parser::FromTokens<Token, $crate::parser::error::ParseError<Token>> for $node {
+        impl $crate::parser::FromTokens<Token, $crate::parser::error::ParseError<Token>> for <$scheme as Scheme>::$node {
             fn from_tokens<'a>(
                 ts: &mut impl $crate::parser::CloneableIterator<Item = $crate::span::Spanned<&'a Token>>,
             ) -> Result<Self, $crate::parser::error::ParseError<Token>>
             where
                 Token: 'a,
             {
-                Self::__pwcc_from_tokens(ts).map_err(|e| $crate::parser::error::ParseError::Context {
+                $node::<$scheme>::__pwcc_from_tokens(ts).map_err(|e| $crate::parser::error::ParseError::Context {
                     node_name: stringify!($node).to_string(),
                     err: Box::new(e),
                 })
             }
         }
 
-        impl $crate::parser::ToTokens<Token> for $node {
+        impl $crate::parser::ToTokens<Token> for $node < $scheme > {
             fn to_tokens(self) -> impl Iterator<Item = Token> {
                 let Self {$(
                     $($m_sname,)?
                     $($m_cname,)?
-                )*
-                    ..
-                } = self;
+                )*} = self;
 
                 ::core::iter::empty()
                 $(.chain(
                     $(::core::iter::once(Token::$m_token))?
-                    $($crate::parser::ToTokens::to_tokens($m_sname))?
+                    $($crate::parser::ToTokens::to_tokens({
+                        let (t, _) = <<$scheme as Knot>::$m_subnode as $crate::ast::wrap::Wrapper>::unwrap($m_sname);
+                        t
+                    }))?
                     $(::core::iter::once(Token::$m_ctoken($m_cname.0.into())))?
                 ))*
             }

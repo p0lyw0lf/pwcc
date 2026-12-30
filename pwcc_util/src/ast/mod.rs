@@ -1,5 +1,24 @@
 pub mod wrap;
 
+#[macro_export]
+macro_rules! node {
+    ($node:ident < $scheme:ty > { $($tt:tt)* }) => {
+        $crate::node!($node<$scheme>((), { _scheme: ::core::marker::PhantomData, $($tt)* }))
+    };
+    ($node:ident < $scheme:ty > { $($tt:tt)* }, $residual:expr) => {
+        $crate::node!($node<$scheme>($residual, { _scheme: ::core::marker::PhantomData, $($tt)* }))
+    };
+    ($node:ident < $scheme:ty > :: $case:ident $tt:tt) => {
+        $crate::node!($node<$scheme>((), :: $case $tt))
+    };
+    ($node:ident < $scheme:ty > :: $case:ident $tt:tt, $residual:expr) => {
+        $crate::node!($node<$scheme>($residual, :: $case $tt))
+    };
+    ($node:ident < $scheme:ty > ($residual:expr, $($tt:tt)*)) => {
+        <<$scheme as Knot>::$node as $crate::ast::wrap::Wrapper>::wrap($node::<$scheme> $($tt)*, $residual)
+    };
+}
+
 /// Makes an AST that solves the "typing problem" by letting you extend nodes. Also creates
 /// recursive transforms for them.
 ///
@@ -20,6 +39,7 @@ pub mod wrap;
 /// }
 ///
 /// use pwcc_util::ast::wrap::{Boxed, Owned};
+/// use pwcc_util::node;
 ///
 /// struct Own;
 /// knot!(Own { all Owned; });
@@ -47,13 +67,13 @@ pub mod wrap;
 /// type RA = A<R>;
 /// type RB = B<R>;
 /// type RC = C<R>;
-/// let c = RC { a: vec![], x: 1 };
-/// let b = RB::Cons(Some(c));
-/// let a = RA { b };
-/// let c = RC {
-///     a: vec![Box::new(a)],
+/// let c = node!(C<R> { a: vec![], x: 1 });
+/// let b = node!(B<R>::Cons(Some(c)));
+/// let a = node!(A<R> { b });
+/// let c = node!(C<R> {
+///     a: vec![a],
 ///     x: 2,
-/// };
+/// });
 ///
 /// let (_, mut c) = add_n(1, Node::C(c));
 /// let sum = sum_cx(0, &mut c);
@@ -85,22 +105,29 @@ macro_rules! mk_ast {
 
 #[derive(Debug)]
 #[cfg_attr(test, derive(PartialEq))]
-$outer_vis struct $s_name<S: Scheme> { $(
+$outer_vis struct $s_name<S: Scheme> {
+    _scheme: ::core::marker::PhantomData<S>,
+$(
     $($vis $a_name : $a_sub,)?
     $($vis $b_name : S::$b_sub,)?
     $($vis $c_name : $c_monad<S::$c_sub>,)?
 )* }
 impl<SA: Knot> $s_name<SA> {
+    #[allow(unused_variables)]
     pub fn map<SB: Knot>(
         self,
         f: &mut impl Transform<SA, SB>,
     ) -> $s_name<SB> {
-        $s_name { $(
+        $s_name {
+            _scheme: ::core::marker::PhantomData,
+        $(
             $($a_name : self.$a_name,)?
             $($b_name : f.$b_sub(self.$b_name),)?
             $($c_name : <$c_monad<SA::$c_sub> as functional::Functor>::fmap(self.$c_name, |x| f.$c_sub(x)),)?
         )* }
     }
+
+    #[allow(unused_variables)]
     pub fn fold(
         &mut self,
         v: &mut impl Visit<SA>,
@@ -189,6 +216,7 @@ impl<T: Knot> Scheme for T {
     $(type $ident = <T::$ident as $crate::ast::wrap::Wrapper>::Wrap<$ident<T>>;)*
 }
 
+#[allow(unused_macros)]
 macro_rules! knot {
     ($knot:ident < 'ast $D (,)? $D ($t:ident),* > { all $wrapper:ty; }) => {
         impl< $D ($t),* > Knot for $knot < $D ($t),* > {
@@ -248,13 +276,13 @@ macro_rules! knot {
     )*
     ([] [] $inner:ty) => {};
 }
-pub(crate) use knot;
 
 #[allow(non_snake_case)]
 trait Transform<SA: Scheme, SB: Scheme> {
     $(fn $ident(&mut self, i: SA::$ident) -> SB::$ident;)*
 }
 
+#[allow(unused_macros)]
 macro_rules! transform {
     ($vis:vis fn $transform_name:ident ( $D ($arg:ident : $arg_ty:ty),* $D (,)? ) : $a:ty => $b:ty { $D ($tt:tt)* }) => {
         // TODO: also have generic arguments on the function itself
@@ -347,6 +375,7 @@ trait Visit<S: Scheme> {
     $(fn $ident(&mut self, i: &mut S::$ident);)*
 }
 
+#[allow(unused_macros)]
 macro_rules! visit {
     ($vis:vis fn $visit_name:ident ( $D ($arg:ident : $arg_ty:ty),* $D (,)? ) : $scheme:ty { $D ($tt:tt)* }) => {
         // TODO: also have generic arguments on the function itself

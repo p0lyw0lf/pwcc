@@ -121,9 +121,10 @@ mod test {
             <nc: NC>,
         },
         struct NC {
-            (n: (usize, Span)),
+            (n: Spanned<usize>),
         },
     }
+    #[derive(Debug, PartialEq)]
     struct S;
     knot!(S { all Spanned<Owned>; });
 
@@ -141,14 +142,17 @@ mod test {
             .collect();
         let ts = as_cloneable(&ts);
 
-        let ab: AB = FromTokens::<Token, _>::from_tokens(&mut ts.clone()).unwrap();
+        let ab: Spanned<AB<S>> = FromTokens::<Token, _>::from_tokens(&mut ts.clone()).unwrap();
         assert_eq!(
             ab,
             Spanned {
                 data: AB {
                     nc: Spanned {
-                        data: NC {
-                            n: (2, (2, 1).into()),
+                        data: NC::<S> {
+                            n: Spanned {
+                                data: 2,
+                                span: (2, 1).into()
+                            },
                         },
                         span: (2, 2).into(),
                     },
@@ -157,7 +161,7 @@ mod test {
             }
         );
         assert_eq!(
-            ToTokens::<Token>::to_tokens(ab).collect::<Vec<_>>(),
+            ToTokens::<Token>::to_tokens(ab.data).collect::<Vec<_>>(),
             vec![Token::A, Token::B, Token::N(2), Token::C,]
         );
     }
@@ -227,7 +231,7 @@ macro_rules! parse_times {
                         let (t, _) = <<$scheme as Knot>::$m_subnode as $crate::ast::wrap::Wrapper>::unwrap($m_sname);
                         t
                     }))?
-                    $(::core::iter::once(Token::$m_ctoken($m_cname.0.into())))?
+                    $(::core::iter::once(Token::$m_ctoken($m_cname.into())))?
                 ))*
             }
         }

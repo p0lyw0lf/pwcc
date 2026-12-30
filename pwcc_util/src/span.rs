@@ -4,7 +4,7 @@ use functional::Semigroup;
 
 /// Newtype for miette::SourceSpan that allows it to be grown. Also has a representation that's
 /// easier for me to work with, despite being less safe
-#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct Span {
     start: usize,
     /// MUST be >= self.start
@@ -65,9 +65,19 @@ where
 
 crate::residual!(Span);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Spanned<T> {
-    pub span: Span,
     pub data: T,
+    pub span: Span,
+}
+
+impl<T> Spanned<T> {
+    pub fn into<U>(self) -> U
+    where
+        T: Into<U>,
+    {
+        self.data.into()
+    }
 }
 
 /// Trait to extract the Span from a given node, without needing to go thru an `Into`

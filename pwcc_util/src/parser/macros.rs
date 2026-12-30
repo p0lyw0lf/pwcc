@@ -79,94 +79,6 @@ macro_rules! parse_choices {
     }
 }
 
-// TODO: convert this to doctest
-#[cfg(test)]
-mod test {
-
-    use logos::Logos;
-
-    use crate::ast::wrap::Owned;
-    use crate::parse_times;
-    use crate::parser::FromTokens;
-    use crate::parser::ToTokens;
-    use crate::parser::as_cloneable;
-    use crate::span::Span;
-    use crate::span::Spanned;
-
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Logos)]
-    enum Token {
-        #[token("a")]
-        A,
-        #[token("b")]
-        B,
-        #[token("c")]
-        C,
-        #[regex("[0-9]+", |lex| lex.slice().parse().ok())]
-        N(usize),
-    }
-
-    impl std::fmt::Display for Token {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            match self {
-                Self::A => write!(f, "a"),
-                Self::B => write!(f, "b"),
-                Self::C => write!(f, "c"),
-                Self::N(n) => write!(f, "{n}"),
-            }
-        }
-    }
-
-    crate::mk_ast! {
-        struct AB {
-            <nc: NC>,
-        },
-        struct NC {
-            (n: Spanned<usize>),
-        },
-    }
-    #[derive(Debug, PartialEq)]
-    struct S;
-    knot!(S { all Spanned<Owned>; });
-
-    parse_times!(AB<S>: *A *B *<nc: NC>);
-    parse_times!(NC<S>: *{n: N(_ = usize)} *C);
-
-    #[test]
-    fn sanity() {
-        let ts = Token::lexer("ab2c")
-            .spanned()
-            .map(|(tok, span)| Spanned {
-                data: tok.unwrap(),
-                span: span.into(),
-            })
-            .collect();
-        let ts = as_cloneable(&ts);
-
-        let ab: Spanned<AB<S>> = FromTokens::<Token, _>::from_tokens(&mut ts.clone()).unwrap();
-        assert_eq!(
-            ab,
-            Spanned {
-                data: AB {
-                    nc: Spanned {
-                        data: NC::<S> {
-                            n: Spanned {
-                                data: 2,
-                                span: (2, 1).into()
-                            },
-                        },
-                        span: (2, 2).into(),
-                    },
-                },
-                span: (0, 4).into(),
-            }
-        );
-        assert_eq!(
-            ToTokens::<Token>::to_tokens(ab.data).collect::<Vec<_>>(),
-            vec![Token::A, Token::B, Token::N(2), Token::C,]
-        );
-    }
-}
-
 /// This macro allows you to parse a given node as a "multiplication node", that is, a series of
 /// tokens that all must be matched in order for the overall node to match. It generates
 /// `FromTokens` and `ToTokens` implementations to accomplish this.
@@ -174,6 +86,83 @@ mod test {
 /// This macro MUST be run with the symbol `Token` in scope. Also, the node it is
 /// applied to MUST have exactly the fields specified, and a field `span: Span` for storing the
 /// overall span.
+///
+/// ```
+/// use logos::Logos;
+///
+/// use pwcc_util::ast::wrap::Owned;
+/// use pwcc_util::node;
+/// use pwcc_util::parse_times;
+/// use pwcc_util::parser::FromTokens;
+/// use pwcc_util::parser::ToTokens;
+/// use pwcc_util::parser::as_cloneable;
+/// use pwcc_util::span::Span;
+/// use pwcc_util::span::Spanned;
+///
+/// #[derive(Clone, Copy, Debug, PartialEq, Eq, Logos)]
+/// enum Token {
+///     #[token("a")]
+///     A,
+///     #[token("b")]
+///     B,
+///     #[token("c")]
+///     C,
+///     #[regex("[0-9]+", |lex| lex.slice().parse().ok())]
+///     N(usize),
+/// }
+///
+/// impl std::fmt::Display for Token {
+///     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+///         match self {
+///             Self::A => write!(f, "a"),
+///             Self::B => write!(f, "b"),
+///             Self::C => write!(f, "c"),
+///             Self::N(n) => write!(f, "{n}"),
+///         }
+///     }
+/// }
+///
+/// pwcc_util::mk_ast! {
+///     struct AB {
+///         <nc: NC>,
+///     },
+///     struct NC {
+///         (n: Spanned<usize>),
+///     },
+/// }
+/// #[derive(Debug, PartialEq)]
+/// struct S;
+/// knot!(S { all Spanned<Owned>; });
+///
+/// parse_times!(AB<S>: *A *B *<nc: NC>);
+/// parse_times!(NC<S>: *{n: N(_ = usize)} *C);
+///
+/// let ts = Token::lexer("ab2c")
+///     .spanned()
+///     .map(|(tok, span)| Spanned {
+///         data: tok.unwrap(),
+///         span: span.into(),
+///     })
+///     .collect();
+/// let ts = as_cloneable(&ts);
+///
+/// let ab: Spanned<AB<S>> = FromTokens::<Token, _>::from_tokens(&mut ts.clone()).unwrap();
+/// assert_eq!(
+///     ab,
+///     node!(AB<S> {
+///         nc: node!(NC<S> {
+///             n: Spanned {
+///                 data: 2,
+///                 span: (2, 1).into()
+///             },
+///         }, (2, 2).into()),
+///     }, (0, 4).into()),
+/// );
+/// assert_eq!(
+///     ToTokens::<Token>::to_tokens(ab.data).collect::<Vec<_>>(),
+///     vec![Token::A, Token::B, Token::N(2), Token::C,]
+/// );
+/// ```
 #[macro_export]
 macro_rules! parse_times {
     ($node:ident < $scheme:ty > : $(
@@ -195,11 +184,10 @@ macro_rules! parse_times {
                     $(<$m_sname: $m_subnode <$scheme> >)?
                     $({$m_cname: $m_ctoken ($m_pat = $m_ty) })?
                 )* });
-                let out = Self {$(
+                Ok($crate::node!($node<$scheme> { $(
                     $($m_sname,)?
                     $($m_cname,)?
-                )*};
-                Ok(<<$scheme as Knot>::$node as $crate::ast::wrap::Wrapper>::wrap(out, span))
+                )*}, span))
             }
         }
 
@@ -222,7 +210,9 @@ macro_rules! parse_times {
                 let Self {$(
                     $($m_sname,)?
                     $($m_cname,)?
-                )*} = self;
+                )*
+                    ..
+                } = self;
 
                 ::core::iter::empty()
                 $(.chain(

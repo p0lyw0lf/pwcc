@@ -103,8 +103,7 @@ macro_rules! mk_ast {
         ,
     )* }) => {
 
-#[derive(Debug)]
-#[cfg_attr(test, derive(PartialEq))]
+#[derive(Debug, PartialEq)]
 $outer_vis struct $s_name<S: Scheme> {
     _scheme: ::core::marker::PhantomData<S>,
 $(
@@ -113,7 +112,7 @@ $(
     $($vis $c_name : $c_monad<S::$c_sub>,)?
 )* }
 impl<SA: Knot> $s_name<SA> {
-    #[allow(unused_variables)]
+    #[allow(unused)]
     pub fn map<SB: Knot>(
         self,
         f: &mut impl Transform<SA, SB>,
@@ -127,7 +126,7 @@ impl<SA: Knot> $s_name<SA> {
         )* }
     }
 
-    #[allow(unused_variables)]
+    #[allow(unused)]
     pub fn fold(
         &mut self,
         v: &mut impl Visit<SA>,
@@ -145,9 +144,10 @@ impl<SA: Knot> $s_name<SA> {
         ,
     )* }) => {
 
-#[derive(Debug)]
-#[cfg_attr(test, derive(PartialEq))]
-$outer_vis enum $e_name<S: Scheme> { $(
+#[derive(Debug, PartialEq)]
+$outer_vis enum $e_name<S: Scheme> {
+    _Scheme(!, ::core::marker::PhantomData<S>),
+$(
     $($a_name $(( $a_ty ))?,)?
     $($b_name(S::$b_name),)?
     $($c_name($c_monad<S::$c_sub>),)?
@@ -162,17 +162,21 @@ impl<SA: Knot> $e_name<SA> {
             $($e_name::$a_name $((a : $a_ty))? => $e_name::$a_name $(({ let a : $a_ty = a; a }))?,)?
             $($e_name::$b_name(b) => $e_name::$b_name(f.$b_name(b)),)?
             $($e_name::$c_name(c) => $e_name::$c_name(<$c_monad<SA::$c_sub> as functional::Functor>::fmap(c, |x| f.$c_sub(x))),)?
-        )* }
+        )*
+            $e_name::_Scheme(never, _) => never,
+        }
     }
     pub fn fold(
         &mut self,
         v: &mut impl Visit<SA>,
     ) {
-        match self { $(
+        match self {$(
             $($e_name::$a_name $((_ : $a_ty))? => {},)?
             $($e_name::$b_name(b) => v.$b_name(b),)?
             $($e_name::$c_name(c) => <$c_monad<SA::$c_sub> as functional::Functor>::iter(c, |x| v.$c_sub(x)),)?
-        )* }
+        )*
+            $e_name::_Scheme(never, _) => *never,
+        }
     }
 }
 
@@ -183,12 +187,14 @@ trait Scheme {
     $(type $ident;)*
 }
 
+#[allow(dead_code)]
 enum Frame<S: Scheme> {
     $($ident($ident<S>),)*
 }
 #[allow(non_snake_case)]
 impl<S: Scheme> Frame<S> {
-    $(pub fn $ident(self) -> Option<$ident<S>> {
+    $(#[allow(dead_code)]
+    pub fn $ident(self) -> Option<$ident<S>> {
         match self {
             Self::$ident(i) => Some(i),
             _ => None,
@@ -196,12 +202,14 @@ impl<S: Scheme> Frame<S> {
     })*
 }
 
+#[allow(dead_code)]
 enum Node<S: Scheme> {
     $($ident(S::$ident),)*
 }
 #[allow(non_snake_case)]
 impl<S: Scheme> Node<S> {
-    $(pub fn $ident(self) -> Option<S::$ident> {
+    $(#[allow(dead_code)]
+    pub fn $ident(self) -> Option<S::$ident> {
         match self {
             Self::$ident(i) => Some(i),
             _ => None,
@@ -356,6 +364,7 @@ macro_rules! transform {
 }
 
 impl<S: Scheme> Node<S> {
+    #[allow(unused)]
     pub fn apply_map<SB: Scheme>(self, f: &mut impl Transform<S, SB>) -> Node<SB> {
         match self {
             $(Node::$ident(i) => Node::$ident(f.$ident(i)),)*
@@ -363,6 +372,7 @@ impl<S: Scheme> Node<S> {
     }
 }
 impl<S: Knot> Frame<S> {
+    #[allow(unused)]
     pub fn map<SB: Knot>(self, f: &mut impl Transform<S, SB>) -> Frame<SB> {
         match self {
             $(Frame::$ident(i) => Frame::$ident(i.map(f)),)*
@@ -443,6 +453,7 @@ macro_rules! visit {
 }
 
 impl<S: Scheme> Node<S> {
+    #[allow(unused)]
     pub fn apply_fold(&mut self, f: &mut impl Visit<S>) {
         match self {
             $(Node::$ident(i) => f.$ident(i),)*
@@ -450,6 +461,7 @@ impl<S: Scheme> Node<S> {
     }
 }
 impl<S: Knot> Frame<S> {
+    #[allow(unused)]
     pub fn fold(&mut self, f: &mut impl Visit<S>) {
         match self {
             $(Frame::$ident(i) => i.fold(f),)*
